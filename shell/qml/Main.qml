@@ -1,11 +1,10 @@
-// LeonOS shell — Phase 4.
+// LeonOS shell — Phase 5.
 //
-// Real: the actual Qt 6 / QML app, design tokens, IBM Plex, an interactive
-// top bar with app menu, a Dock where the active app follows clicks and
-// keyboard activation, and a privacy panel where access can be revoked and
-// restored. Hover, keyboard focus and disabled states are implemented.
-// Not yet: window management, live system data, Search, Settings pages,
-// compositor integration. All app/usage data below is local sample data.
+// Real: the Qt 6 / QML shell with design tokens and IBM Plex, an interactive
+// top bar and Dock, a privacy panel fed by the leon-privacy session service,
+// and a Settings window (Privacy / Updates / About) that reads the same feed
+// over D-Bus. Hover, keyboard focus and disabled states are implemented.
+// Not yet: window management, network/battery data, Search, portals.
 
 import QtQuick
 import LeonOSShell
@@ -16,13 +15,21 @@ Window {
     width: 1440
     height: 900
     color: theme.surface0
-    title: "LeonOS shell — Phase 4"
+    title: "LeonOS shell — Phase 5"
 
     Theme { id: theme }
 
-    // CI review state: menu open, forced hover, focus ring, revoked row.
+    // CI review states: menu open/forced states, or Settings on Privacy.
     readonly property bool demoStates: (typeof Startup !== "undefined" && Startup.state === "states")
+    readonly property bool demoSettings: (typeof Startup !== "undefined" && Startup.state === "settings")
     property string currentApp: "Files"
+    property bool settingsOpen: false
+
+    function closeSettings() {
+        settingsOpen = false;
+        currentApp = "Files";
+        dock.activeIndex = 0;
+    }
 
     FocusScope {
         anchors.fill: parent
@@ -31,6 +38,8 @@ Window {
         Keys.onEscapePressed: {
             if (topBar.menuOpen)
                 topBar.menuOpen = false;
+            else if (root.settingsOpen)
+                root.closeSettings();
             else if (privacyPanel.open)
                 privacyPanel.open = false;
         }
@@ -44,7 +53,12 @@ Window {
             height: theme.px(28)
             appName: root.currentApp
             previewStates: root.demoStates
-            onPrivacyClicked: privacyPanel.open = true
+            onPrivacyClicked: {
+                if (root.settingsOpen)
+                    settingsView.selectedPage = "privacy";
+                else
+                    privacyPanel.open = true;
+            }
         }
 
         PrivacyPanel {
@@ -55,6 +69,22 @@ Window {
             open: true
             previewStates: root.demoStates
             onCloseRequested: open = false
+        }
+
+        SettingsView {
+            id: settingsView
+            theme: theme
+            anchors.top: topBar.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.topMargin: theme.px(24)
+            anchors.bottomMargin: theme.px(96)
+            anchors.leftMargin: theme.px(24)
+            anchors.rightMargin: theme.px(24)
+            open: root.settingsOpen
+            previewStates: root.demoStates
+            onCloseRequested: root.closeSettings()
         }
 
         Dock {
@@ -68,14 +98,27 @@ Window {
             onActivated: (index, name) => {
                 root.currentApp = name;
                 dock.activeIndex = index;
+                if (name === "Settings") {
+                    root.settingsOpen = true;
+                    privacyPanel.open = false;
+                } else {
+                    root.settingsOpen = false;
+                }
             }
         }
     }
 
     Component.onCompleted: {
+        if (demoSettings) {
+            root.currentApp = "Settings";
+            dock.activeIndex = 5;
+            root.settingsOpen = true;
+            privacyPanel.open = false;
+        }
         if (demoStates) {
             topBar.menuOpen = true;
-            privacyPanel.revoke(2);
+            if (typeof Privacy !== "undefined" && Privacy.available)
+                Privacy.revoke("Maps", "location");
         }
     }
 }

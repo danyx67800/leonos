@@ -39,6 +39,9 @@ jobs:
       - name: Shellcheck tests and hooks
         run: |
           shellcheck tests/boot-test.sh
+          shellcheck tests/privacy-service-test.sh
+          shellcheck tests/privacy-seed.sh
+          shellcheck tests/shell-screenshots.sh
           shellcheck image/config/hooks/normal/0100-leonos-hardening.hook.chroot
 
   gitleaks:

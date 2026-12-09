@@ -116,6 +116,20 @@ Tre wallpaper **originali**, procedurali o disegnati (SVG generato da script ver
 | **Notifiche** | Silenziose di default per app non essenziali, raggruppate per app, mai in maiuscolo, mai su schermo bloccato se sensibili. |
 | **Impostazioni** | Sidebar con ricerca; ogni pagina ha un solo scopo. |
 
+### 10.1 Impostazioni (Fase 5)
+
+- Finestra centrata, larghezza massima 960px logici (limitata allo spazio
+  disponibile), sidebar 240px con campo di ricerca; una pagina = uno scopo.
+- Pagine di Fase 5: **Privacy** (feed reale dal servizio `leon-privacy`,
+  ultimi 7 giorni, revoca/ripristino, "Clear history"), **Updates** (stato
+  onesto: nessun servizio OTA in questa build), **About** (versione, base,
+  licenza, telemetria assente).
+- Il Pannello privacy e la pagina Privacy leggono lo stesso servizio: nessun
+  dato finto nell'app. Stati vuoti espliciti: servizio non in esecuzione,
+  nessun accesso registrato.
+- La ricerca filtra le pagine per titolo; nessun risultato mostra un
+  messaggio, non una lista vuota senza spiegazione.
+
 ## 11. Processo obbligatorio (Fase 2+)
 
 1. Prototipo statico (HTML/CSS o QML) prima dell'implementazione.

@@ -5,12 +5,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Quick)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Quick DBus)
 
 qt_standard_project_setup()
 
 qt_add_executable(leon-shell
     src/main.cpp
+    src/privacyclient.cpp
+    src/privacyclient.h
 )
 
 qt_add_qml_module(leon-shell
@@ -26,10 +28,13 @@ qt_add_qml_module(leon-shell
         qml/BarButton.qml
         qml/Dock.qml
         qml/PrivacyPanel.qml
+        qml/PrivacyRow.qml
+        qml/SettingsView.qml
+        qml/SidebarItem.qml
         qml/LeonSwitch.qml
 )
 
-target_link_libraries(leon-shell PRIVATE Qt6::Quick)
+target_link_libraries(leon-shell PRIVATE Qt6::Quick Qt6::DBus)
 
 install(TARGETS leon-shell
     BUNDLE DESTINATION .

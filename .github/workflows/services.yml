@@ -1,0 +1,59 @@
+name: Privacy service
+
+# Phase 5: build services/leon-privacy and test it over a private session bus
+# on both architectures: record, validation, revoke/restore, retention,
+# clear-history behaviour and state file permissions.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/leon-privacy/**"
+      - "tests/privacy-service-test.sh"
+      - "tests/privacy-seed.sh"
+      - ".github/workflows/services.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/leon-privacy/**"
+      - "tests/privacy-service-test.sh"
+      - "tests/privacy-seed.sh"
+      - ".github/workflows/services.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    name: test (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install build tools and D-Bus
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            cmake ninja-build g++ pkg-config \
+            qt6-base-dev dbus libglib2.0-bin python3
+
+      - name: Configure and build
+        working-directory: services/leon-privacy
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Test on a private session bus
+        run: sh tests/privacy-service-test.sh services/leon-privacy/build/leon-privacy

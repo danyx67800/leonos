@@ -106,6 +106,8 @@ Ogni nuova dipendenza va registrata **prima** dell'adozione: licenza, manutenzio
 | Firefox ESR (Debian) | MPL-2.0 | Mozilla/Debian security team | ~ 200 MB | Browser predefinito | 4 |
 | Flatpak + xdg-desktop-portal | LGPL-2.1 / MIT | Flatpak community / Debian | moderata | Sandbox app + permessi | 5 |
 | minisign | ISC | jedisct1 | piccolo binario | Firma manifest OTA (ed25519) | 7 |
+| Qt 6 D-Bus (`Qt6::DBus`, pacchetto `libqt6dbus6`) | LGPL-3.0 | Qt / Debian | già in `qt6-base-dev` | IPC del servizio privacy e client della shell | 5 |
+| dbus / gdbus / dbus-run-session | GPL-2.0+ o AFL-2.1 | freedesktop, stabile | strumenti di sistema | Session bus privato per test e screenshot; non spedito come dipendenza dell'app | 5 |
 | gitleaks (CI/pre-commit) | MIT | attivo | tool CI | Blocca segreti nel repo pubblico | 1 |
 | actionlint (CI) | MIT | attivo (rhysd) | tool CI | Lint workflow; **non** controlla pin SHA né permessi: per questo servono review + pin manuali | 1 |
 | shellcheck (CI) | GPL-3.0 | attivo | tool CI | Lint script shell | 1 |
@@ -180,7 +182,36 @@ Limite job 6h: build e boot test sono job separati collegati da artefatti.
   controllo, notifiche, sessione Wayland interattiva, collegamento ai portali
   XDG e al servizio `leon-privacy` (Fase 5).
 
-## 9. Non-obiettivi
+## 9. Servizio privacy (Fase 5)
+
+`services/leon-privacy` è un servizio **per utente** sulla sessione D-Bus.
+Non usa root, non parla con la rete e non richiede servizi di sistema.
+
+| Voce | Valore |
+|---|---|
+| Bus name | `org.leonos.Privacy` |
+| Oggetto | `/org/leonos/Privacy` |
+| Interfaccia | `org.leonos.Privacy` |
+| Metodi | `Record(s app, s kind, t timestamp) → b` · `Revoke(s app, s kind) → b` · `Restore(s app, s kind) → b` · `ClearHistory() → b` · `ListAccesses() → s` (JSON versione 1) |
+| Segnale | `Changed()` |
+| Tipi di accesso | `camera`, `microphone`, `location`, `files` |
+| Stato | `$XDG_STATE_HOME/leonos/privacy.json` (fallback `~/.local/state/leonos/`); override `LEONOS_PRIVACY_STATE` per i test; file 0600, directory 0700 |
+| Retention | 7 giorni, massimo 1000 eventi; eventi più vecchi di 7 giorni o nel futuro oltre 5 minuti rifiutati |
+| Revoche | restano dopo `ClearHistory` |
+
+`ListAccesses` restituisce gli accessi più recenti per primi:
+`{"version":1,"accesses":[{"app":"Camera","kind":"camera","timestamp":1765...,"allowed":true}]}`.
+
+La shell (`shell/src/privacyclient.cpp`) legge il servizio e mostra i dati nel
+Pannello privacy e nella pagina Privacy di Impostazioni. Se il servizio non è
+in esecuzione, l'interfaccia lo dichiara e non mostra dati finti.
+
+**Non collegato in Fase 5:** `xdg-desktop-portal`. Il servizio ha API, storage,
+retention e revoca, ma nessun portale scrive eventi reali. Gli screenshot
+usano eventi inseriti via D-Bus dal test. Il collegamento ai portali arriva con
+l'integrazione Flatpak (fase successiva).
+
+## 10. Non-obiettivi
 
 - Nessun kernel/driver riscritto.
 - Nessun motore browser custom nella 1.0.

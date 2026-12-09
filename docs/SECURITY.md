@@ -65,6 +65,7 @@ Chiavi private di firma: **mai nel repo**. Vivono solo come secret dell'Environm
 - **Flatpak + portali XDG** per file, camera, microfono, posizione, notifiche. Ogni permesso è concesso/negato dall'utente e revocabile dal Pannello privacy. Verifica: app di test Flatpak senza permesso camera → `xdg-desktop-portal` nega; con permesso → funziona; revoca → torna negato (test di integrazione, Fase 5).
 - **Browser predefiniti:** Firefox ESR (decisione utente, Fase 1) con profilo di hardening documentato in `docs/` (telemetria off, tracking protection on, cookie di terze parti bloccati di default). Nessun motore browser custom nella 1.0.
 - **Indicatore privacy:** microfono/camera in uso → indicatore in Barra superiore. Verifica con app di test che apre la camera.
+- **Servizio privacy (`leon-privacy`, Fase 5):** servizio per utente sulla sessione D-Bus, senza root e senza rete. Log locale in `$XDG_STATE_HOME/leonos/privacy.json`, file 0600 e directory 0700; retention 7 giorni (max 1000 eventi); le revoche restano dopo "Clear history". Limite dichiarato: qualsiasi processo dello stesso utente può chiamare il servizio (stesso dominio di fiducia della sessione). I portali XDG non sono ancora collegati: in Fase 5 nessun evento reale viene registrato; i test inseriscono eventi via D-Bus.
 
 ## 6. Dati
 
@@ -111,6 +112,7 @@ Eseguita in CI e registrata nel report di fase. Esito binario per riga.
 
 | Fase | Implementato | Verificato | Note |
 |---|---|---|---|
+| 5 Privacy e Impostazioni | Servizio `leon-privacy` (D-Bus, JSON, retention 7 giorni, revoca persistente), client shell, pannello privacy con dati reali del servizio, finestra Impostazioni con Privacy/Updates/About e ricerca | test D-Bus su amd64 e arm64 in CI; screenshot con feed live del servizio | portali XDG non collegati: nessun evento reale nella 1.0 di questa fase; input di tastiera reale non provato; nessun socket di rete aperto dal servizio |
 | 4 Shell interattiva | Barra superiore con menu app, Dock, pannello privacy con revoca/ripristino, stati hover/focus/disabled, scala UI 100–200% | screenshot headless in CI su amd64 e arm64 (3 temi, stati, 150%), run `48340058956` | dati di esempio locali: nessun feed reale dai portali XDG (Fase 5); input da tastiera reale non provato; nessun nuovo servizio di rete |
 | 3 Compositor e shell | Compositor Smithay minimale, shell QML scheletro, gate contrasto e token | build + smoke Wayland su amd64 e arm64 (run `48329018569`); screenshot shell su amd64 e arm64 (run `48330298371`); nessuna porta di rete aperta dal compositor | DRM hardware, sessione interattiva e XWayland non verificati |
 | 1 Fondazioni | Documento, CI lint con gitleaks, permissions minime, ISO minima Trixie + boot test QEMU | actionlint + gitleaks + shellcheck in CI; boot test verde amd64 (KVM) e arm64 (software+AAVMF), run `48312011451`, login prompt verificato su seriale | hook sysctl presente nella ISO; verifica valori a runtime in Fase 5. Non verificato: hardware reale, Secure Boot, VM UTM locale |

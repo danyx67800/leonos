@@ -1,10 +1,13 @@
-// LeonOS shell — Phase 4.
+// LeonOS shell — Phase 5.
 //
 // Loads the QML shell, registers the IBM Plex fonts from design/fonts, and
 // can render a PNG screenshot without a display (offscreen platform + Qt
-// Quick software backend). CI uses --screenshot (plus --theme, --scale and
-// --state) for the design review; a real session uses the Wayland platform
-// plugin once the compositor has a DRM backend.
+// Quick software backend). The privacy panel and Settings read the local
+// leon-privacy service over the session bus. CI uses --screenshot (plus
+// --theme, --scale and --state) for the design review; a real session uses
+// the Wayland platform plugin once the compositor has a DRM backend.
+
+#include "privacyclient.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -50,14 +53,18 @@ int main(int argc, char *argv[])
         QStringLiteral("factor"), QStringLiteral("1.0"));
     QCommandLineOption stateOption(
         QStringLiteral("state"),
-        QStringLiteral("Screenshot state: default or states (hover, focus, disabled, revoked)."),
+        QStringLiteral("Screenshot state: default, states (hover/focus/revoked) or settings (Privacy page)."),
         QStringLiteral("name"), QStringLiteral("default"));
+    QCommandLineOption checkPrivacyOption(
+        QStringLiteral("check-privacy"),
+        QStringLiteral("Print the privacy service state and exit; code 0 needs live data."));
 
     parser.addOption(screenshotOption);
     parser.addOption(themeOption);
     parser.addOption(fontsOption);
     parser.addOption(scaleOption);
     parser.addOption(stateOption);
+    parser.addOption(checkPrivacyOption);
     parser.process(app);
 
     bool scaleOk = false;
@@ -68,8 +75,9 @@ int main(int argc, char *argv[])
         return 2;
     }
     const QString state = parser.value(stateOption);
-    if (state != QStringLiteral("default") && state != QStringLiteral("states")) {
-        qWarning("invalid --state: %s (expected default or states)",
+    if (state != QStringLiteral("default") && state != QStringLiteral("states")
+        && state != QStringLiteral("settings")) {
+        qWarning("invalid --state: %s (expected default, states or settings)",
                  qPrintable(state));
         return 2;
     }
@@ -86,6 +94,8 @@ int main(int argc, char *argv[])
         qInfo("fonts registered: %d from %s", loaded, qPrintable(fontDir));
     }
 
+    PrivacyClient privacy;
+
     QQmlApplicationEngine engine;
     const QVariantMap startup{
         {QStringLiteral("theme"), parser.value(themeOption)},
@@ -96,12 +106,22 @@ int main(int argc, char *argv[])
         {QStringLiteral("headless"),
          QGuiApplication::platformName() == QStringLiteral("offscreen")}};
     engine.rootContext()->setContextProperty(QStringLiteral("Startup"), startup);
+    engine.rootContext()->setContextProperty(QStringLiteral("Privacy"), &privacy);
 
     // Resource URL is fixed by RESOURCE_PREFIX in CMakeLists.txt, so it is
     // the same on Qt 6.4 and 6.5+ (loadFromModule only exists from 6.5).
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/LeonOSShell/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+
+    if (parser.isSet(checkPrivacyOption)) {
+        QTimer::singleShot(800, &app, [&privacy]() {
+            const int count = privacy.accesses().size();
+            qInfo("privacy probe: available=%s accesses=%d",
+                  privacy.available() ? "true" : "false", count);
+            QCoreApplication::exit(privacy.available() && count > 0 ? 0 : 1);
+        });
+    }
 
     const QString shotPath = parser.value(screenshotOption);
     if (!shotPath.isEmpty()) {
