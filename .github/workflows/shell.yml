@@ -1,0 +1,88 @@
+name: Shell
+
+# Phase 3: build the Qt 6 / QML shell and render its screenshots headless
+# (offscreen platform + Qt Quick software backend). Also checks that
+# Theme.qml still mirrors design/tokens/leonos.tokens.json.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "shell/**"
+      - "scripts/check-shell-tokens.py"
+      - ".github/workflows/shell.yml"
+      - "design/tokens/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "shell/**"
+      - "scripts/check-shell-tokens.py"
+      - ".github/workflows/shell.yml"
+      - "design/tokens/**"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tokens:
+    name: tokens
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Theme.qml matches tokens.json
+        run: python3 scripts/check-shell-tokens.py
+
+  build-and-shoot:
+    name: build+screenshots (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Qt 6 and build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            cmake ninja-build g++ pkg-config \
+            qt6-base-dev qt6-declarative-dev qt6-qpa-plugins \
+            libgl1-mesa-dev
+
+      - name: Configure and build
+        working-directory: shell
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Render screenshots (light, dark, high-contrast)
+        run: |
+          mkdir -p out
+          for theme in light dark high-contrast; do
+            QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+              ./shell/build/leon-shell --theme "$theme" \
+                --fonts "$PWD/design/fonts" \
+                --screenshot "out/shell-$theme.png"
+          done
+          ls -l out
+
+      - name: Upload shell screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shell-screenshots-${{ matrix.arch }}
+          path: out/*.png
+          if-no-files-found: error
+          retention-days: 30
