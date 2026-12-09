@@ -1,0 +1,26 @@
+# LeonOS Phase 1 minimal image: proves Debian 13 (Trixie) boots to a login
+# prompt on amd64 and arm64. No desktop, no installer yet (Phase 3 / Phase 6).
+# Keep this list closed: every added package needs a line in
+# docs/ARCHITECTURE.md section 7 (licence, maintenance, size, reason).
+systemd
+systemd-sysv
+udev
+dbdbus
+dbus-daemon
+polkitd
+apt
+bash
+coreutils
+util-linux
+procps
+psmisc
+iproute2
+openssh-server
+ca-certificates
+locales
+console-setup
+keyboard-configuration
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-arm64-bin
+shim-signed

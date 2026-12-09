@@ -1,0 +1,27 @@
+# Secrets — never commit (public repo)
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*.minisig
+*.sig
+minisign*.key
+# VM images and ISO artifacts (built in CI)
+*.img
+*.qcow2
+*.vhd
+*.iso
+artifacts/
+# Build outputs
+target/
+build/
+dist/
+*.deb
+# Local tooling state
+.freebuff/
+.DS_Store
+__pycache__/

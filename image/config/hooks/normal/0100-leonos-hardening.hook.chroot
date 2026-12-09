@@ -1,0 +1,28 @@
+#!/bin/sh
+# LeonOS Phase 1: kernel hardening sysctl (see docs/SECURITY.md section 3).
+# Runs inside the live-build chroot on Linux. Never run on macOS.
+set -eu
+
+mkdir -p /etc/sysctl.d
+cat > /etc/sysctl.d/99-leonos-hardening.conf <<'EOF'
+# LeonOS kernel hardening (docs/SECURITY.md)
+kernel.kptr_restrict=2
+kernel.dmesg_restrict=1
+kernel.unprivileged_bpf_disabled=2
+kernel.yama.ptrace_scope=1
+EOF
+
+# No direct root login on the live console login prompt is handled by
+# getty autologin being off (default). Root account stays locked:
+if [ -f /etc/shadow ]; then
+    # Lock root password field (user 'root' gets a normal account at install time, Phase 6)
+    sed -i 's/^root:[^:]*:/root:!: /' /etc/shadow || true
+fi
+
+# AppArmor is enabled by default in Debian when present; ensure the
+# boot parameter is present for the installed/live kernel cmdline.
+if [ -f /etc/default/grub ]; then
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash apparmor=1 security=apparmor"/' /etc/default/grub || true
+fi
+
+echo "leonos-hardening hook done"

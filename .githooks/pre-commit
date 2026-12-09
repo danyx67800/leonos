@@ -1,0 +1,9 @@
+#!/bin/sh
+# LeonOS pre-commit hook: block secrets in the public repo.
+# Activate per clone: git config core.hooksPath .githooks
+set -eu
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks not found. Install: brew install gitleaks" >&2
+  exit 1
+fi
+gitleaks protect --staged --verbose

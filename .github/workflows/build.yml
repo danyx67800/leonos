@@ -1,0 +1,94 @@
+name: Build and boot test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "image/**"
+      - "tests/**"
+      - "scripts/build-iso.sh"
+      - ".github/workflows/build.yml"
+  pull_request:
+    paths:
+      - "image/**"
+      - "tests/**"
+      - "scripts/build-iso.sh"
+      - ".github/workflows/build.yml"
+
+permissions: {}
+
+jobs:
+  build:
+    name: build-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free runner disk space (pinned)
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          tool-cache: false
+
+      - name: Install build and QEMU tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build qemu-system-x86 qemu-system-arm
+
+      - name: Enable /dev/kvm for QEMU hardware acceleration
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo "kvm device present"
+            ls -l /dev/kvm
+            sudo chmod 666 /dev/kvm || true
+          else
+            echo "/dev/kvm not present on this runner; boot test will use software emulation (slower)"
+          fi
+
+      - name: Build ISO (Linux only)
+        env:
+          SOURCE_DATE_EPOCH: "${{ github.event.repository.pushed_at || 0 }}"
+        run: |
+          chmod +x scripts/build-iso.sh tests/boot-test.sh
+          if [ -n "$SOURCE_DATE_EPOCH" ] && [ "$SOURCE_DATE_EPOCH" != "0" ]; then
+            export SOURCE_DATE_EPOCH
+          else
+            SDE=$(git log -1 --format=%ct)
+            export SOURCE_DATE_EPOCH="$SDE"
+          fi
+          ./scripts/build-iso.sh "${{ matrix.arch }}"
+
+      - name: Boot test in QEMU (verifies login prompt on serial console)
+        run: |
+          ./tests/boot-test.sh "artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso" "${{ matrix.arch }}"
+
+      - name: Upload ISO checksum and boot log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: leonos-iso-${{ matrix.arch }}
+          path: |
+            artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso.sha256
+            boot-*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload ISO (releases only from tags, not on every build)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: leonos-iso-${{ matrix.arch }}-image
+          path: artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso
+          if-no-files-found: error

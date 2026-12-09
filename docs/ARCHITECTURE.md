@@ -1,0 +1,142 @@
+# LeonOS — Architecture
+
+> Decisioni prese con l'utente in Fase 1 (2026-12-09):
+> **Licenza GPL-3.0** · **OTA btrfs+snapshot** · **Browser Firefox ESR** · **Shell Qt 6 + QML**.
+> Se una scelta cambia, aggiorna questo documento prima del codice.
+
+## 1. Principio
+
+Non reinventare ciò che Debian fa bene. Il valore proprietario sta in interfaccia,
+comportamento e default di sicurezza — non in kernel o driver riscritti.
+
+## 2. Stack
+
+| Componente | Scelta | Alternativa scartata | Motivo |
+|---|---|---|---|
+| Base | Debian 13 (Trixie), amd64 + arm64 | — | decision from the product brief |
+| Compositor | **Smithay (Rust)** su Wayland | wlroots (C) | Safety in Rust, damage tracking, animations control; same team language for services | 
+| Shell (Barra superiore, Dock, Centro di controllo, Ricerca, Impostazioni, Pannello privacy) | **Qt 6 + QML** | GTK4 | Faster prototypes/animations; decision confirmed by user in Phase 1. Qt licensing: use only LGPL/open modules in Debian repos; verify each Qt module licence before linking (log in section 7). |
+| Login | greetd + greeter proprio (Qt/QML) | SDDM | Small attack surface, simple protocol |
+| IPC | D-Bus: NetworkManager, BlueZ, PipeWire, UPower, polkit, portali XDG | — | Standard Debian services; do not replace them |
+| Audio | PipeWire | PulseAudio | Modern stack, sandbox-friendly portals |
+| Rete | NetworkManager (MAC randomization via config) | — | Mature Wi-Fi management |
+| Sessione | Wayland nativa; XWayland solo come compatibilità opzionale | X11 | Wayland-only session by default |
+| Browser | **Firefox ESR** (Debian), profilo hardening documentato | Chromium | decision confirmed by user in Phase 1; no custom browser engine in 1.0 |
+| App sandbox | **Flatpak** + `xdg-desktop-portal` | — | Permissions revocable from Privacy panel |
+| Cifratura disco | LUKS2 (cryptsetup) | — | Default in installer |
+| Bootloader | GRUB2 + shim Debian (Secure Boot via Microsoft UEFI CA) | — | No custom signing chain in 1.0; MOK procedure documented |
+| Firewall | nftables, default-deny in ingresso | ufw | Direct nftables rules generated from GUI settings |
+| Live/install ISO | **live-build** (Debian) in Fase 1 per la ISO minima avviabile | mkosi | live-build is the Debian-native tool; produces a bootable ISO from a config tree in `image/` |
+
+## 3. Modello di aggiornamento (OTA) — decisione
+
+**Scelta: btrfs + snapshot (Snapper-style) prima di ogni aggiornamento.**
+
+| Criterio | btrfs+snapshot (scelto) | OSTree immutabile (scartato per la 1.0) |
+|---|---|---|
+| Pacchetti | Debian normali via apt/dpkg | Layout OSTree da ripensare (`/etc`, Flatpak, stato) |
+| Rollback | Snapshot pre-update + boot counting (GRUB); il sistema corrente resta avviabile durante il download | Atomico e pulito, ma richiede più lavoro di porting |
+| Rischio sulla 1.0 | Minore: riusa il modello Debian | Maggiore: nuovo modello di sistema |
+
+Motivazione registrata qui perché la decisione è dell'utente (Fase 1). Se in Fase 7
+i test mostrano che snapshot+boot-counting non bastano, si riapre la decisione
+aggiornando questo documento con misure, non opinioni.
+
+### Canale GitHub Releases
+
+- Manifest scaricato da URL statico, **mai** REST API senza token (60 req/h per IP si esauriscono dietro NAT condivisi):
+  - stable: `releases/latest/download/latest-stable.json`
+  - beta: release mobile con tag `channel-beta`, rigenerata dalla CI a ogni build beta
+- Manifest: versione, data, changelog, URL artefatti, dimensione, SHA-256, riferimento delta se disponibile.
+- **Firma:** ed25519 (minisign). Manifest firmato; artefatti con hash nel manifest firmato.
+  Chiave privata solo come secret dell'Environment `release`. Chiave pubblica nel sistema installato; non cambia via OTA senza procedura dedicata.
+- Asset di release max **2 GB**: oltre, immagine divisa o delta.
+- Il client `leon-updater` non contiene token, non si riavvia da solo, scarica in background a bassa priorità con ripresa su interruzione.
+
+## 4. Architetture target
+
+| Arch | Destinazione | Build runner |
+|---|---|---|
+| amd64 | PC reali | `ubuntu-latest` |
+| arm64 | Test su Mac con UTM (QEMU nativo, veloce), PC ARM | `ubuntu-24.04-arm` — **verificato**: runner arm64 gratuiti per repository pubblici (GitHub), 4 vCPU/16 GB/14 GB. Se la verifica fallisce in CI, fallback: cross-build QEMU user-mode (più lento), da documentare. |
+
+Ogni funzione va verificata su entrambe le architetture. Secure Boot, TPM e driver
+reali solo su hardware amd64 reale → marcati non verificati finché non provati lì.
+
+## 5. Struttura del repository (implementata in Fase 1)
+
+```
+leonos/
+  docs/               DESIGN.md, SECURITY.md, ARCHITECTURE.md, DEVELOPMENT.md, design-review.md
+  compositor/         compositor Wayland (Smithay) — Fase 3
+  shell/              Barra superiore, Dock, Ricerca, Centro di controllo, Impostazioni (Qt 6/QML) — Fasi 3–4
+  services/           leon-updater (OTA), leon-privacy, leon-setup — Fasi 4–7
+  installer/          installer live + backend partizionamento — Fase 6
+  image/              configurazione live-build, hook, profili di sicurezza — Fase 1–2
+  design/             token, icone, wallpaper, font (con licenze) — Fase 2
+  tests/              boot test QEMU/KVM, script QMP/screendump, checklist SECURITY.md
+  scripts/            utilità di build (solo Linux/CI, mai dependenze GNU sul Mac)
+  .github/workflows/  ci.yml (lint), build.yml (ISO + boot test + screenshot), release.yml (firma + manifest + provenance)
+  SECURITY.md         policy di disclosure (radice, per GitHub)
+  LICENSE             GPL-3.0 (decisione utente, Fase 1)
+```
+
+## 6. Servizi in ascolto (lista chiusa)
+
+Da tenere aggiornata a ogni modifica. Il boot test confronta `ss -tlnp` con questa
+lista e fallisce se compare una porta nuova.
+
+Fase 1 (ISO minima): solo servizi Debian essenziali strettamente necessari al boot
+test (sshd **disabilitato di default** nella ISO minima; la console seriale è il
+canale di verifica). Ogni servizio aggiunto va motivato qui con porta e motivo.
+
+## 7. Registro dipendenze
+
+Ogni nuova dipendenza va registrata **prima** dell'adozione: licenza, manutenzione
+(ultimo rilascio, canale), dimensione stimata, motivo. Niente dipendenze senza riga qui.
+
+| Dipendenza | Licenza | Manutenzione | Dimensione | Motivo | Fase |
+|---|---|---|---|---|---|
+| live-build (Debian) | GPL-3.0 | Debian ufficiale | ~ qualche MB | Costruisce ISO avviabile Trixie da config in `image/` | 1 |
+| Smithay | MIT | attivo (Sway ecosystem) | crate Rust, da misurare | Compositor Wayland | 3 |
+| Qt 6 (模块 Debian: qt6-base, qtdeclarative) | LGPL-3.0 (moduli open) | Qt Company / Debian | decine di MB | Shell QML; usare solo moduli LGPL da Debian, mai commerciali | 3 |
+| greetd | MIT | attivo | piccolo | Login manager | 3 |
+| Firefox ESR (Debian) | MPL-2.0 | Mozilla/Debian security team | ~ 200 MB | Browser predefinito | 4 |
+| Flatpak + xdg-desktop-portal | LGPL-2.1 / MIT | Flatpak community / Debian | moderata | Sandbox app + permessi | 5 |
+| minisign | ISC | jedisct1 | piccolo binario | Firma manifest OTA (ed25519) | 7 |
+| gitleaks (CI/pre-commit) | MIT | attivo | tool CI | Blocca segreti nel repo pubblico | 1 |
+| actionlint (CI) | MIT | attivo (rhysd) | tool CI | Lint workflow; **non** controlla pin SHA né permessi: per questo servono review + pin manuali | 1 |
+| shellcheck (CI) | GPL-3.0 | attivo | tool CI | Lint script shell | 1 |
+
+Azioni GitHub di terze parti: pinnate a **SHA di commit** nei workflow (mai `@v4`).
+Dependabot propone gli aggiornamenti di SHA. L'immagine Docker di actionlint è
+pinnata per digest `sha256:...` (multi-arch amd64/arm64 da Docker Hub, `rhysd/actionlint:1.7.12`).
+
+### Nota Qt licensing (da non dimenticare)
+
+Qt 6 ha moduli commerciali. Regola: usare **solo** moduli disponibili in Debian main
+con licenza LGPL/GPL (qt6-base, qtdeclarative, qtwayland, …) e linkare in modo
+conforme LGPL (link dinamico). Qualsiasi modulo non presente in Debian main è vietato
+finché la licenza non è verificata e registrata qui.
+
+## 8. ISO minima — Fase 1
+
+La ISO di Fase 1 prova solo: *Debian 13 Trixie parte in QEMU/KVM su amd64 e arm64
+e raggiunge un login da console*. Nessuna GUI, nessun installer (Fase 6).
+Build: live-build con suite `trixie`, architettura del runner; boot test con QEMU
++ console seriale (`console=ttyS0`), attende il prompt di login con timeout e fallisce
+se non arriva. In CI: `/dev/kvm` reso accessibile nel job (regole `udev`/gruppo `kvm`)
+per accelerazione hardware su x64; su arm64 la stessa verifica va fatta **prima** di
+assumerla (se KVM non è disponibile, fallback documentato: accelerazione software,
+più lento — non blocca la fase, ma va scritto nel report).
+
+Spazio runner ~14 GB: la build libera spazio prima di live-build
+(azione `jlumbroso/free-disk-space` pinnata a SHA) e usa cache apt dove possibile.
+Limite job 6h: build e boot test sono job separati collegati da artefatti.
+
+## 9. Non-obiettivi
+
+- Nessun kernel/driver riscritto.
+- Nessun motore browser custom nella 1.0.
+- Nessuna sincronizzazione cloud nella 1.0.
+- X11 solo come compatibilità opzionale (XWayland), mai sessione primaria.

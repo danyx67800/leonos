@@ -1,0 +1,118 @@
+# LeonOS — Security and Privacy
+
+> Documento **pubblico**. Non contiene segreti, chiavi private o dettagli che aiutino un attaccante oltre quanto serve a verificare le misure.
+> Regola: ogni misura ha una verifica concreta. Niente promesse non verificate.
+> Disclosure: vedi `SECURITY.md` in radice (GitHub private vulnerability reporting, mai issue pubbliche).
+
+## 1. Modello delle minacce
+
+### Avversari considerati
+
+| Avversario | Capacità | Cosa lo ferma |
+|---|---|---|
+| Attaccante di rete su Wi-Fi pubblico | sniffing, MITM, scansione porte | firewall default-deny in ingresso, MAC randomization, DNS cifrato opzionale, nessun servizio in ascolto non necessario |
+| App installata malevola o curiosa | chiede camera/mic/posizione/file di nascosto | Flatpak + portali XDG, permessi espliciti e revocabili, Pannello privacy con registro 7 giorni |
+| Tracking commerciale / telemetria | raccoglie dati d'uso | nessuna telemetria/analytics/crash-report remoto di default; ogni servizio online è opt-in e documentato |
+| Ladro del dispositivo spento | legge il disco | LUKS2 di default, chiave di recupero mostrata una volta |
+| Catena di fornitura compromessa | pacchetto o ISO manomessi | firme su pacchetti/ISO/manifest, SHA-256, provenance GitHub (attest-build-provenance), build riproducibili dove possibile |
+| Attaccante con accesso locale non privilegiato | escalation verso root | nessun login root diretto, sudo via polkit con prompt esplicito, hardening kernel, AppArmor |
+
+### Cosa proteggiamo
+
+- Dati dell'utente sul disco (cifratura a riposo).
+- Integrità del sistema agli aggiornamenti (manifest firmato verificato **prima** di interpretarlo).
+- Privacy d'uso: nessun dato lascia la macchina senza azione esplicita dell'utente.
+
+### Cosa NON copriamo (dichiarato, non nascosto)
+
+- Attaccante con accesso fisico a macchina **accesa e sbloccata**.
+- Compromissione del firmware/hardware sotto il sistema operativo.
+- App di sistema fiduciarie (compositor, shell) compromesse: sono nella TCB (trusted computing base); le riduciamo, non le eliminiamo.
+- Microfono/camera: l'indicatore in Barra superiore mostra l'uso, ma un microfono hardware sempre attivo non è rilevabile dal software.
+
+## 2. Principi
+
+1. Default sicuri: cifratura on, firewall on, permessi off finché l'utente non dice sì.
+2. Nessuna telemetria di default. Ogni rete "a casa" è opt-in e documentata in `docs/SECURITY.md` (endpoint, dati, come disattivare).
+3. Minimo privilegio: servizi con utente dedicato, AppArmor, nessun root login.
+4. Verificabilità: ogni riga della checklist (sezione 9) ha un comando o un test che la prova.
+
+## 3. Boot e sistema
+
+| Misura | Dettaglio | Verifica |
+|---|---|---|
+| Cifratura LUKS2 di default | attiva in installazione; chiave di recupero mostrata una volta (testo + QR), conferma richiesta | installazione in VM: `cryptsetup luksDump` su partizione dati OK; test GUI installer (Fase 6) |
+| Secure Boot | shim + GRUB firmati Debian (chiave Microsoft UEFI CA già presente); LeonOS firma solo il necessario; procedura MOK documentata | **solo hardware reale** — in VM si può provare con firmware OVMF+SecureBoot, ma il risultato va marcato "non verificato su hardware" finché non provato su PC reale |
+| Hardening kernel (sysctl) | `kernel.kptr_restrict=2`, `kernel.dmesg_restrict=1`, `kernel.unprivileged_bpf_disabled=2`, `kernel.yama.ptrace_scope=1`; lockdown dove compatibile | script in `tests/` che legge `/proc/sys/...` e confronta con i valori attesi; eseguito in CI in boot test |
+| Nessun login root | `PermitRootLogin no` (SSH), account root disabilitato in login grafico | boot test: tentativo di login root via console seriale fallisce come atteso |
+| sudo via polkit | prompt grafico esplicito, mai password salvata in chiaro | review manuale + test che `sudo -n true` da sessione non interattiva fallisca |
+| AppArmor di default | attivo con boot parameter; profili per servizi principali (`leon-updater`, `leon-privacy`, greetd) | `aa-status` in boot test: profili caricati, modalità enforce per i servizi LeonOS |
+| Aggiornamenti di sicurezza auto | `unattended-upgrades` per soli pacchetti di sicurezza Debian | `unattended-upgrades --dry-run` in CI pulito |
+
+Chiavi private di firma: **mai nel repo**. Vivono solo come secret dell'Environment GitHub `release` (reviewer obbligatorio). Nel sistema installato sta solo la chiave pubblica, che non cambia via OTA senza procedura dedicata documentata.
+
+## 4. Rete
+
+| Misura | Dettaglio | Verifica |
+|---|---|---|
+| Firewall nftables default-deny in ingresso | eccezioni solo da interfaccia grafica (azione esplicita dell'utente) | test CI: connessione in ingresso su porta 22 bloccata di default |
+| MAC randomization Wi-Fi | in scansione e in connessione, attivabile per-rete | `nmcli` / NetworkManager config verificata in boot test |
+| DNS cifrato opzionale | DoH o DoT con provider scelto dall'utente; nessun provider preimpostato che raccolga dati | nessun provider scritto di default nei file di config generati; wizard chiede la scelta (Fase 6) |
+| Servizi in ascolto minimi | elenco chiuso e documentato in `docs/ARCHITECTURE.md` | `ss -tlnp` in boot test confrontato con lista attesa; fallisce se compare una porta nuova |
+
+## 5. Applicazioni
+
+- **Flatpak + portali XDG** per file, camera, microfono, posizione, notifiche. Ogni permesso è concesso/negato dall'utente e revocabile dal Pannello privacy. Verifica: app di test Flatpak senza permesso camera → `xdg-desktop-portal` nega; con permesso → funziona; revoca → torna negato (test di integrazione, Fase 5).
+- **Browser predefiniti:** Firefox ESR (decisione utente, Fase 1) con profilo di hardening documentato in `docs/` (telemetria off, tracking protection on, cookie di terze parti bloccati di default). Nessun motore browser custom nella 1.0.
+- **Indicatore privacy:** microfono/camera in uso → indicatore in Barra superiore. Verifica con app di test che apre la camera.
+
+## 6. Dati
+
+- Backup locale cifrato come funzione base (Fase 5+); nessuna sincronizzazione cloud nella 1.0.
+- Nessun dato dell'utente lascia la macchina senza azione esplicita.
+- Log minimi, con rotazione, senza contenuti personali (niente nomi file utente nei log di sistema per default), visibili all'utente. Verifica: `journalctl` su boot test non contiene path della home utente.
+
+## 7. Aggiornamenti (OTA) — sicurezza
+
+- Manifest e artefatti firmati (ed25519/minisign). Il client verifica la **firma del manifest prima** di leggerne il contenuto, poi firma e hash dell'artefatto prima di applicarlo. Verifica fallita → aggiornamento scartato e registrato (test CI con manifest a firma errata, Fase 7).
+- Anti-downgrade: mai versioni più vecchie, salvo rollback esplicito.
+- Nessun riavvio forzato: l'utente sceglie l'orario.
+- Il client non contiene token e non usa la REST API GitHub senza token: scarica il manifest da URL statico `releases/latest/download/latest-stable.json` (beta: release mobile `channel-beta` rigenerata in CI).
+- L'aggiornamento è applicato con snapshot btrfs preliminare; rollback automatico se il boot non si completa (boot counting).
+
+## 8. Supply chain e CI
+
+- `permissions: {}` a livello di workflow; ogni job solo i permessi necessari (`contents: write` solo al job di release).
+- Ogni action di terze parti pinnata a **SHA di commit** (mai tag mobili). Dependabot propone gli aggiornamenti di SHA.
+- Niente `pull_request_target` con checkout del codice PR. I fork non ricevono segreti.
+- Release e firma: solo da tag protetti `v*`, dentro Environment `release` con reviewer obbligatorio.
+- Protezione branch `main`, protezione tag `v*`, Dependabot, secret scanning + push protection abilitati (configurazione documentata in `docs/DEVELOPMENT.md` sezione GitHub).
+- Provenance con `actions/attest-build-provenance` per ISO e manifest.
+- `SOURCE_DATE_EPOCH` per build riproducibili (eccezioni documentate se non raggiungibili).
+- `gitleaks` in pre-commit e in CI: nessun segreto nel repo pubblico. `.env`, chiavi, immagini VM e dati personali sono in `.gitignore` e bloccati da gitleaks.
+
+## 9. Checklist verificabile (gate per ogni release)
+
+Eseguita in CI e registrata nel report di fase. Esito binario per riga.
+
+- [ ] `lynis audit system` supera la soglia definita in Fase 5 (target da fissare con misura reale, non a sensazione).
+- [ ] Porta 22 in ingresso bloccata di default (nftables).
+- [ ] Nessuna porta in ascolto oltre la lista approvata (`ss -tlnp` vs atteso).
+- [ ] sysctl di hardening ai valori attesi.
+- [ ] AppArmor enforce per i servizi LeonOS.
+- [ ] LUKS2 attivo sulla partizione dati dopo installazione.
+- [ ] Nessun login root (console e SSH).
+- [ ] Nessuna connessione di rete in uscita di default a endpoint del progetto (nessuna telemetria): verifica con log firewall su boot pulito.
+- [ ] Manifest OTA a firma errata rifiutato (test Fase 7).
+- [ ] gitleaks pulito su repo e su ogni PR.
+- [ ] ISO e manifest firmati, SHA-256 pubblicati, provenance presente.
+
+## 10. Stato per fase
+
+| Fase | Implementato | Verificato | Note |
+|---|---|---|---|
+| 1 Fondazioni | Documento, CI lint con gitleaks, permissions minime | actionlint + gitleaks locali e in CI | hardening di sistema: non ancora (servono ISO+boot test) |
+| 5 Sicurezza di default | — | — | checklist sezione 9 si attiva qui |
+| 7 OTA | — | — | test firma manifest, rollback |
+
+Ciò che richiede hardware reale (Secure Boot, TPM, driver, fluidità animazioni) resta marcato **non verificato** finché non provato su hardware reale amd64.
