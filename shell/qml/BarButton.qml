@@ -12,7 +12,7 @@ Item {
     // Forced hover for CI review screenshots only; runtime uses the pointer.
     property bool previewHover: false
 
-    readonly property bool hovered: enabled && (mouse.containsMouse || previewHover)
+    readonly property bool hovered: enabled && ((mouse.containsMouse && !theme.headless) || previewHover)
 
     signal clicked()
 

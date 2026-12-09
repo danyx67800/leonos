@@ -120,7 +120,7 @@ Item {
                     height: bar.theme.px(26)
                     activeFocusOnTab: modelData.enabled && menu.visible
 
-                    readonly property bool hovered: (rowMouse.containsMouse || (bar.previewStates && index === 0)) && modelData.enabled
+                    readonly property bool hovered: ((rowMouse.containsMouse && !bar.theme.headless) || (bar.previewStates && index === 0)) && modelData.enabled
 
                     function choose() {
                         if (!menuRow.modelData.enabled)

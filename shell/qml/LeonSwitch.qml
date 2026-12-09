@@ -11,7 +11,7 @@ Item {
     property bool previewFocus: false
     signal toggled(bool value)
 
-    readonly property bool hovered: enabled && mouse.containsMouse
+    readonly property bool hovered: enabled && mouse.containsMouse && !theme.headless
     readonly property bool focused: activeFocus || previewFocus
 
     implicitWidth: theme.px(36)

@@ -16,6 +16,9 @@ QtObject {
     property string mode: (typeof Startup !== "undefined" && Startup.theme) ? Startup.theme : "light"
     // 1.0 = 100%, 1.5 = 150% (docs/DESIGN.md section 4)
     property real scale: (typeof Startup !== "undefined" && Startup.scale) ? Startup.scale : 1.0
+    // Headless (CI screenshots): no real pointer, so pointer hover is off.
+    // Review shots use explicit preview states instead.
+    readonly property bool headless: (typeof Startup !== "undefined" && Startup.headless) ? Startup.headless : false
     readonly property bool dark: mode === "dark"
     readonly property bool hc: mode === "high-contrast"
 

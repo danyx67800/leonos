@@ -87,9 +87,14 @@ int main(int argc, char *argv[])
     }
 
     QQmlApplicationEngine engine;
-    const QVariantMap startup{{QStringLiteral("theme"), parser.value(themeOption)},
-                              {QStringLiteral("scale"), scale},
-                              {QStringLiteral("state"), state}};
+    const QVariantMap startup{
+        {QStringLiteral("theme"), parser.value(themeOption)},
+        {QStringLiteral("scale"), scale},
+        {QStringLiteral("state"), state},
+        // Headless capture has no pointer: the shell turns pointer hover off
+        // so screenshots show only real states, or explicit preview states.
+        {QStringLiteral("headless"),
+         QGuiApplication::platformName() == QStringLiteral("offscreen")}};
     engine.rootContext()->setContextProperty(QStringLiteral("Startup"), startup);
 
     // Resource URL is fixed by RESOURCE_PREFIX in CMakeLists.txt, so it is

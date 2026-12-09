@@ -42,7 +42,7 @@ Item {
                     height: dock.theme.px(48)
                     activeFocusOnTab: true
 
-                    readonly property bool hovered: mouse.containsMouse || dock.previewHoverIndex === index
+                    readonly property bool hovered: (mouse.containsMouse && !dock.theme.headless) || dock.previewHoverIndex === index
 
                     Rectangle {
                         anchors.fill: parent
