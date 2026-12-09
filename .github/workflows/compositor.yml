@@ -1,0 +1,72 @@
+name: Compositor
+
+# Phase 3: build the Smithay compositor on both architectures and run a
+# real protocol smoke test (client connects, core globals present).
+# Rendering uses software GL under Xvfb: this proves the display loop works,
+# it does NOT prove frame rate (that needs real hardware, docs/DEVELOPMENT.md).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "compositor/**"
+      - "tests/compositor-smoke.sh"
+      - ".github/workflows/compositor.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "compositor/**"
+      - "tests/compositor-smoke.sh"
+      - ".github/workflows/compositor.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build-and-smoke:
+    name: build+smoke (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            build-essential pkg-config clang libclang-dev \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libegl1-mesa-dev libgles2-mesa-dev libgbm-dev libdrm-dev \
+            libinput-dev libudev-dev libseat-dev libfontconfig1-dev \
+            xvfb wayland-utils libgl1-mesa-dri libegl1
+
+      - name: Build compositor (release)
+        working-directory: compositor
+        run: cargo build --release --locked
+
+      - name: Smoke test (Xvfb, software GL)
+        run: |
+          xvfb-run -a --server-args="-screen 0 1280x800x24" \
+            env LIBGL_ALWAYS_SOFTWARE=1 WINIT_UNIX_BACKEND=x11 \
+            ./tests/compositor-smoke.sh "$PWD/compositor/target/release/leon-compositor"
+
+      - name: Upload compositor log on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compositor-log-${{ matrix.arch }}
+          path: /tmp/**/compositor.log
+          if-no-files-found: ignore
+          retention-days: 14

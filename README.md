@@ -7,9 +7,10 @@ privacy, installation and updates.
 **No telemetry by default.** No analytics, no remote crash reporting, no "phone-home"
 network calls unless you explicitly opt in.
 
-> Status: **Phase 1 — Foundations (in progress).** The repo contains the design/security/
-> architecture documents, CI lint, and a minimal bootable Trixie image definition.
-> The desktop (compositor, shell), installer, and OTA updater come in later phases.
+> Status: **Phase 3 — Compositor (in progress).** Phase 1 (minimal bootable Trixie ISO,
+> verified in QEMU on amd64 and arm64) and Phase 2 (design system: tokens, fonts,
+> icons, wallpapers, prototype) are closed. Phase 3 starts with the Smithay
+> compositor skeleton. The shell, installer, and OTA updater come in later phases.
 > Nothing is claimed working until a CI boot test or a screenshot proves it.
 
 ## Principles

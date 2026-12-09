@@ -1,0 +1,27 @@
+[package]
+name = "leon-compositor"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "GPL-3.0-only"
+description = "LeonOS Wayland compositor (Smithay). Phase 3 skeleton: xdg-shell, shm, GLES rendering, nested winit backend."
+publish = false
+
+[dependencies]
+tracing-subscriber = { version = "0.3.16", features = ["env-filter"] }
+bitflags = "2.2.1"
+
+# Same feature set as the upstream smallvil example this skeleton derives from
+# (Smithay v0.7.0). Keep in sync when upgrading.
+[dependencies.smithay]
+version = "0.7.0"
+default-features = false
+features = [
+    "backend_winit",
+    "wayland_frontend",
+    "desktop",
+]
+
+[profile.release]
+# Faster CI builds; no debug info in the shipped binary.
+debug = false
