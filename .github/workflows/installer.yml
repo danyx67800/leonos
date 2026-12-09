@@ -40,7 +40,7 @@ jobs:
             boot: "no"
             qemu: false
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -68,9 +68,13 @@ jobs:
           fi
 
       - name: Install into a disk image and verify
-        timeout-minutes: 30
+        timeout-minutes: 20
         run: |
-          sudo bash tests/install-test.sh "${{ matrix.arch }}" "${{ matrix.boot }}"
+          # Stream output with a timestamp on each line. If a command
+          # hangs, the last timestamp shows where the step stopped.
+          sudo bash tests/install-test.sh "${{ matrix.arch }}" "${{ matrix.boot }}" 2>&1 \
+            | while IFS= read -r line; do printf '%s %s\n' "$(date +%H:%M:%S)" "$line"; done
+          echo "install step exit: ${PIPESTATUS[0]}"
 
       - name: Upload installer logs
         if: always()

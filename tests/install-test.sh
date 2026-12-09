@@ -54,7 +54,7 @@ timeout 1200 debootstrap --arch="$ARCH" --variant=minbase \
 
 printf '%s' 'leonos-test-pass' > "$PASS"
 chmod 600 "$PASS"
-truncate -s 10G "$IMAGE"
+timeout 60 truncate -s 10G "$IMAGE" || fail "truncate timed out or failed"
 
 cat > "$CONFIG" <<EOF
 {
@@ -76,23 +76,27 @@ echo "install-test: running the installer (30 minutes max)"
 timeout 1800 python3 "$ROOT_DIR/installer/leon-install" --config "$CONFIG" 2>&1 | tee "$LOG"
 
 echo "install-test: verifying the installed disk"
-LOOP=$(losetup --find --partscan --show "$IMAGE")
-udevadm settle
+LOOP=$(timeout 60 losetup --find --partscan --show "$IMAGE") \
+    || fail "losetup --partscan timed out or failed"
+# udevadm settle can hang when no udev daemon answers (containers, some
+# runners). Bound it to 30s and continue; the partition check below is the
+# real gate.
+timeout 30 udevadm settle || true
 for index in 1 2 3; do
     [ -e "${LOOP}p${index}" ] || fail "missing partition p${index}"
 done
 
-cryptsetup isLuks "${LOOP}p3" || fail "p3 is not a LUKS volume"
-LUKS_DUMP=$(cryptsetup luksDump "${LOOP}p3" 2>/dev/null) || fail "luksDump failed"
+timeout 60 cryptsetup isLuks "${LOOP}p3" || fail "p3 is not a LUKS volume"
+LUKS_DUMP=$(timeout 60 cryptsetup luksDump "${LOOP}p3" 2>/dev/null) || fail "luksDump failed"
 # luksDump prints "Version:\t2" (a tab, not a space). Match any space.
 if ! grep -Eq '^Version:[[:space:]]+2([[:space:]]|$)' <<< "$LUKS_DUMP"; then
     fail "not LUKS2"
 fi
 
-cryptsetup open --key-file "$PASS" "${LOOP}p3" verifyroot \
+timeout 120 cryptsetup open --key-file "$PASS" "${LOOP}p3" verifyroot \
     || fail "cannot open LUKS volume with the passphrase"
 mkdir -p "$MOUNT"
-mount -o subvol=@ /dev/mapper/verifyroot "$MOUNT" \
+timeout 60 mount -o subvol=@ /dev/mapper/verifyroot "$MOUNT" \
     || fail "cannot mount the installed root (subvol=@)"
 
 grep -q '^NAME="LeonOS"' "$MOUNT/etc/leonos-release" || fail "missing leonos-release"
@@ -105,12 +109,12 @@ grep -q 'unprivileged_bpf_disabled=2' \
     "$MOUNT/etc/sysctl.d/90-leonos-hardening.conf" || fail "hardening file missing"
 grep -q 'console=ttyS0' "$MOUNT/etc/default/grub" || fail "serial console missing"
 
-mount "${LOOP}p2" "$MOUNT/boot"
+timeout 60 mount "${LOOP}p2" "$MOUNT/boot" || fail "cannot mount /boot"
 ls "$MOUNT"/boot/vmlinuz-* >/dev/null 2>&1 || fail "no kernel on /boot"
 ls "$MOUNT"/boot/initrd.img-* >/dev/null 2>&1 || fail "no initramfs on /boot"
 grep -q 'cryptroot' "$MOUNT/boot/grub/grub.cfg" || fail "GRUB does not reference cryptroot"
 
-mount "${LOOP}p1" "$MOUNT/boot/efi"
+timeout 60 mount "${LOOP}p1" "$MOUNT/boot/efi" || fail "cannot mount ESP"
 if [ "$ARCH" = "amd64" ]; then
     [ -f "$MOUNT/boot/efi/EFI/BOOT/BOOTX64.EFI" ] || fail "missing BOOTX64.EFI"
 else
@@ -120,16 +124,16 @@ fi
 [ "$(stat -c %a "$RECOVERY")" = "600" ] || fail "recovery file mode is not 600"
 grep -q '^LEON-' "$RECOVERY" || fail "recovery key missing"
 
-umount "$MOUNT/boot/efi"
-umount "$MOUNT/boot"
-umount "$MOUNT"
-cryptsetup close verifyroot
+timeout 60 umount "$MOUNT/boot/efi" || fail "cannot unmount ESP"
+timeout 60 umount "$MOUNT/boot" || fail "cannot unmount /boot"
+timeout 60 umount "$MOUNT" || fail "cannot unmount installed root"
+timeout 60 cryptsetup close verifyroot || fail "cannot close verify volume"
 
-cryptsetup open --key-file "$RECOVERY" "${LOOP}p3" verifyrecovery \
+timeout 120 cryptsetup open --key-file "$RECOVERY" "${LOOP}p3" verifyrecovery \
     || fail "cannot open LUKS volume with the recovery key"
-cryptsetup close verifyrecovery || fail "cannot close the recovery test volume"
+timeout 60 cryptsetup close verifyrecovery || fail "cannot close the recovery test volume"
 
-losetup -d "$LOOP"
+timeout 60 losetup -d "$LOOP" || fail "cannot detach loop device"
 LOOP=""
 
 echo "install-test: PASS ($ARCH install, verify)"
