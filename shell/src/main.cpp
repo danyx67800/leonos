@@ -66,13 +66,9 @@ int main(int argc, char *argv[])
     const QVariantMap startup{{QStringLiteral("theme"), parser.value(themeOption)}};
     engine.rootContext()->setContextProperty(QStringLiteral("Startup"), startup);
 
-    // loadFromModule exists from Qt 6.5; the arm64 runner images ship 6.4,
-    // so fall back to the resource URL that qt_add_qml_module generates.
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-    engine.loadFromModule("LeonOSShell", "Main");
-#else
+    // Resource URL is fixed by RESOURCE_PREFIX in CMakeLists.txt, so it is
+    // the same on Qt 6.4 and 6.5+ (loadFromModule only exists from 6.5).
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/LeonOSShell/qml/Main.qml")));
-#endif
     if (engine.rootObjects().isEmpty())
         return 1;
 

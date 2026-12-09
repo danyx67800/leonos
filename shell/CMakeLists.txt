@@ -16,6 +16,9 @@ qt_add_executable(leon-shell
 qt_add_qml_module(leon-shell
     URI LeonOSShell
     VERSION 1.0
+    # Pinned so the resource URL is the same on Qt 6.4 (arm64 runner images)
+    # and Qt 6.5+ (amd64). Without it the path depends on the Qt version.
+    RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/Main.qml
         qml/Theme.qml
