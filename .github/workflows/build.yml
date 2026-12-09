@@ -6,13 +6,13 @@ on:
     branches: [main]
     paths:
       - "image/**"
-      - "tests/**"
+      - "tests/boot-test.sh"
       - "scripts/build-iso.sh"
       - ".github/workflows/build.yml"
   pull_request:
     paths:
       - "image/**"
-      - "tests/**"
+      - "tests/boot-test.sh"
       - "scripts/build-iso.sh"
       - ".github/workflows/build.yml"
 
