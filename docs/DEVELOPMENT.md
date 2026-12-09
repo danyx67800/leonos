@@ -41,7 +41,13 @@ Setup da fare una volta (documentato qui, non automatizzato in Fase 1):
 4. SSH dal Mac: chiave dedicata in `~/.ssh/`, `IdentitiesOnly yes`, Host entry in `~/.ssh/config` (la chiave **non** entra mai nel repo).
 5. La cartella di lavoro nella VM è una copia/clone del repo; il Mac resta la fonte per editing e commit.
 
-Verifica del setup: `ssh <vm> 'uname -m && cat /etc/os-release | head -2'` deve dare `aarch64` e Trixie. Segna la data di verifica nel report di fase (Fase 1: setup documentato, VM non ancora creata — da fare prima di Fase 3).
+Verifica del setup: `ssh <vm> 'uname -m && cat /etc/os-release | head -2'` deve dare `aarch64` e Trixie. Segna la data di verifica nel report di fase.
+
+**Stato 2026-12-09 (Fase 3):** VM **non ancora creata**. La Fase 3 verifica il
+compositor in CI, annidato con GL software, e la shell con screenshot headless.
+Restano bloccati finché la VM non esiste: sessione Wayland interattiva vera
+(compositor + shell sullo stesso socket), input reale, prova del backend DRM.
+Nessuno di questi è dichiarato verificato.
 
 ## 3. CI (GitHub Actions)
 
@@ -51,6 +57,9 @@ Ogni modifica alla build passa dalla CI. Nessuna ISO costruita sul Mac.
 |---|---|---|
 | `ci.yml` | push a `main`, PR verso `main` | actionlint, shellcheck, gitleaks. `permissions: {}` di base; job con solo `contents: read` |
 | `build.yml` | `workflow_dispatch` + push che tocca `image/`, `tests/`, il workflow stesso | build ISO minima amd64 (`ubuntu-latest`) e arm64 (`ubuntu-24.04-arm`), boot test QEMU/KVM, upload di ISO (o suo checksum) e log come artefatti |
+| `design.yml` | push/PR su `design/**`, `docs/DESIGN.md` | gate contrasto WCAG AA + screenshot del prototipo (4 varianti) |
+| `compositor.yml` | push/PR su `compositor/**`, `tests/compositor-smoke.sh` | build Smithay su amd64 e arm64, smoke test Wayland reale (Xvfb, GL software) |
+| `shell.yml` | push/PR su `shell/**`, `design/tokens/**` | `Theme.qml` vs token JSON, build Qt 6, screenshot headless su amd64 e arm64 |
 | `release.yml` | **solo tag protetti `v*`** | firma, manifest, provenance, pubblicazione. Environment `release` con reviewer obbligatorio; `contents: write` solo qui |
 
 ### Regole di sicurezza CI (non negoziabili)

@@ -7,11 +7,13 @@ privacy, installation and updates.
 **No telemetry by default.** No analytics, no remote crash reporting, no "phone-home"
 network calls unless you explicitly opt in.
 
-> Status: **Phase 3 — Compositor (in progress).** Phase 1 (minimal bootable Trixie ISO,
-> verified in QEMU on amd64 and arm64) and Phase 2 (design system: tokens, fonts,
-> icons, wallpapers, prototype) are closed. Phase 3 starts with the Smithay
-> compositor skeleton. The shell, installer, and OTA updater come in later phases.
-> Nothing is claimed working until a CI boot test or a screenshot proves it.
+> Status: **Phase 3 — Compositor + shell skeleton (in progress).** Phase 1 (minimal
+> bootable Trixie ISO, verified in QEMU on amd64 and arm64) and Phase 2 (design
+> system) are closed. The Smithay compositor builds and passes a real Wayland
+> smoke test on amd64 and arm64 (`compositor.yml`); the Qt 6 / QML shell skeleton
+> renders headless screenshots on both (`shell.yml`). Window management, live
+> system data, the installer and the OTA updater come in later phases. Bare-metal
+> DRM, an interactive session and real hardware remain unverified.
 
 ## Principles
 

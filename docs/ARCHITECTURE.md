@@ -98,7 +98,9 @@ Ogni nuova dipendenza va registrata **prima** dell'adozione: licenza, manutenzio
 | Dipendenza | Licenza | Manutenzione | Dimensione | Motivo | Fase |
 |---|---|---|---|---|---|
 | live-build (Debian) | GPL-3.0 | Debian ufficiale | ~ qualche MB | Costruisce ISO avviabile Trixie da config in `image/` | 1 |
-| Smithay | MIT | attivo (Sway ecosystem) | crate Rust, da misurare | Compositor Wayland | 3 |
+| Smithay | MIT | attivo (0.7.0, 2025-06) | crate Rust, 218 pacchetti transitivi nel lock | Compositor Wayland | 3 |
+| tracing / tracing-subscriber | MIT | attivo (tokio-rs) | piccoli | Log strutturato del compositor | 3 |
+| Qt Quick runtime modules (`qml6-module-qtquick`, `-qtqml-workerscript`, …) | LGPL-3.0 | Qt / Debian | pochi MB | Caricano la shell QML nell'app e in CI | 3 |
 | Qt 6 (模块 Debian: qt6-base, qtdeclarative) | LGPL-3.0 (moduli open) | Qt Company / Debian | decine di MB | Shell QML; usare solo moduli LGPL da Debian, mai commerciali | 3 |
 | greetd | MIT | attivo | piccolo | Login manager | 3 |
 | Firefox ESR (Debian) | MPL-2.0 | Mozilla/Debian security team | ~ 200 MB | Browser predefinito | 4 |
@@ -144,6 +146,21 @@ Non verificato: boot su hardware reale, Secure Boot, VM UTM locale (Fase 3).
 Spazio runner ~14 GB: la build libera spazio prima di live-build
 (azione `jlumbroso/free-disk-space` pinnata a SHA) e usa cache apt dove possibile.
 Limite job 6h: build e boot test sono job separati collegati da artefatti.
+
+### Stato Fase 3 (2026-12-09)
+
+- `compositor/`: scheletro Smithay 0.7.0 (derivato dall'esempio `smallvil`, MIT,
+  avviso in `compositor/NOTICE.md`), backend **winit annidato**. Esporta
+  `wl_compositor`, `wl_shm`, `xdg_wm_base` (toplevel con move/resize grab),
+  `wl_seat`, `wl_output`, data device; rendering GLES. Smoke test in CI
+  (`tests/compositor-smoke.sh` + `wayland-info`): **verde su amd64 e arm64**,
+  run `48329018569`.
+- `shell/`: app Qt 6 / QML scheletro (Barra superiore, pannello, Dock) con i
+  token di Fase 2 e IBM Plex. `Theme.qml` è verificato contro il JSON dei token
+  in CI. Screenshot headless su entrambe le arch: run `48330298371`.
+- Non implementato e **non verificato**: backend DRM/KMS (bare metal),
+  layer-shell, protocollo screenshot, XWayland, lock screen, multi-output,
+  sessione interattiva completa (richiede la VM UTM, non ancora creata).
 
 ## 9. Non-obiettivi
 
