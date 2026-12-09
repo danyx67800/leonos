@@ -46,7 +46,7 @@ lb config \
     --initramfs live-boot \
     --linux-flavours "$LB_FLAVOUR" \
     --linux-packages linux-image \
-    --bootappend-live "boot=live components console=ttyS0,115200n8 console=tty0" \
+    --bootappend-live "boot=live components console=ttyS0,115200n8 console=tty0 earlyprintk=serial,ttyS0,115200" \
     --apt-recommends false \
     --checksums sha256 \
     --memtest none

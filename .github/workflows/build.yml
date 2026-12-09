@@ -82,6 +82,7 @@ jobs:
           path: |
             artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso.sha256
             boot-*.log
+            boot-*-shot.ppm
           if-no-files-found: warn
           retention-days: 14
 
