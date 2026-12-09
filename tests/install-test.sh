@@ -75,6 +75,8 @@ chmod 600 "$CONFIG"
 echo "install-test: running the installer (30 minutes max)"
 timeout 1800 python3 "$ROOT_DIR/installer/leon-install" --config "$CONFIG" 2>&1 | tee "$LOG"
 
+# Trace the verify phase: a bare exit 1 after INSTALL OK must name its line.
+set -x
 echo "install-test: verifying the installed disk"
 LOOP=$(timeout 60 losetup --find --partscan --show "$IMAGE") \
     || fail "losetup --partscan timed out or failed"
