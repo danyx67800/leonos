@@ -47,7 +47,7 @@ jobs:
           chmod +x scripts/build-iso.sh
           SDE=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH="$SDE"
-          ./scripts/build-iso.sh "${{ matrix.arch }}"
+                              sudo ./scripts/build-iso.sh "${{ matrix.arch }}"
 
       # Signing (minisign, ed25519) is activated in Phase 7 once the release
       # Environment secret exists. Until then this workflow must not publish

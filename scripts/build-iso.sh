@@ -2,6 +2,8 @@
 # LeonOS ISO build (Phase 1: minimal bootable Trixie image).
 # Linux only. Never run on macOS: no GNU userland assumptions, no ISO build on the Mac.
 # Delegates all real work to live-build with the config tree in image/config/.
+# live-build needs root: in CI run this script via sudo (the runner user has
+# passwordless sudo). On a dev VM, run it as root.
 set -eu
 
 ARCH="${1:-$(uname -m)}"

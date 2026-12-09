@@ -68,7 +68,7 @@ jobs:
             SDE=$(git log -1 --format=%ct)
             export SOURCE_DATE_EPOCH="$SDE"
           fi
-          ./scripts/build-iso.sh "${{ matrix.arch }}"
+          sudo ./scripts/build-iso.sh "${{ matrix.arch }}"
 
       - name: Boot test in QEMU (verifies login prompt on serial console)
         run: |
