@@ -46,7 +46,7 @@ TOOLS = (
     "rsync",
     "chroot",
     "blkid",
-    "udevadm",
+    "partprobe",
 )
 
 GRUB_TARGETS = {
@@ -71,12 +71,18 @@ def run(args, *, check=True, capture=False, input_text=None):
     pretty = " ".join(shlex.quote(str(part)) for part in args)
     print(f"+ {pretty}", flush=True)
     kwargs = {"text": True, "check": False, "input": input_text}
-    if capture:
-        kwargs["stdout"] = subprocess.PIPE
+    # Always capture stdout/stderr. Callers read .stdout (the dpkg arch
+    # probe included). Output is echoed after the command when captured.
+    kwargs["stdout"] = subprocess.PIPE
+    kwargs["stderr"] = subprocess.PIPE
     try:
         result = subprocess.run([str(part) for part in args], **kwargs)
     except FileNotFoundError as exc:
         raise InstallError(f"tool not found: {exc.filename}") from exc
+    if result.stdout:
+        print(result.stdout, end="", flush=True)
+    if result.stderr:
+        print(result.stderr, end="", file=sys.stderr, flush=True)
     if check and result.returncode != 0:
         raise InstallError(f"command failed ({result.returncode}): {pretty}")
     return result
@@ -114,6 +120,33 @@ def is_mounted_or_has_mounted_parts(path):
                 rest = source[len(real):]
                 if rest and (rest[0].isdigit() or (rest[0] == "p" and rest[1:2].isdigit())):
                     return True
+    return False
+
+
+def ensure_device_node(path):
+    """Create a block node from /proc/partitions when udev has not.
+
+    In containers, /dev is a Docker-managed tmpfs: the kernel registers
+    the partition (see /proc/partitions) but no node appears. Create it
+    from the major/minor pair so the installer works there and on a
+    normal system alike. Returns True when the node exists afterwards.
+    """
+    if os.path.lexists(path):
+        return True
+    name = os.path.basename(path)
+    try:
+        with open("/proc/partitions", encoding="utf-8") as handle:
+            for line in handle:
+                fields = line.split()
+                if len(fields) >= 4 and fields[3] == name:
+                    major, minor = int(fields[0]), int(fields[1])
+                    try:
+                        os.mknod(path, stat.S_IFBLK | 0o660, os.makedev(major, minor))
+                    except FileExistsError:
+                        pass
+                    return os.path.lexists(path)
+    except OSError:
+        pass
     return False
 
 
@@ -223,6 +256,17 @@ class Target:
                 "target has existing signatures; set wipe=true to erase it"
             )
         run(["wipefs", "-a", self.path])
+        if self.is_file:
+            # Attach the loop first, then partition through it. Writing the
+            # GPT to the image file while a loop device is attached makes
+            # the kernel keep the old table ("kernel is still using the old
+            # partition table") and no <loop>pN nodes appear.
+            self.loop = run(
+                ["losetup", "--find", "--show", self.path], capture=True
+            ).stdout.strip()
+            self.device = self.loop
+        else:
+            self.device = self.path
         run(
             [
                 "sgdisk",
@@ -237,18 +281,18 @@ class Target:
                 "--new=3:0:0",
                 "--typecode=3:8309",
                 "--change-name=3:LEONOS-ROOT",
-                self.path,
+                self.device,
             ]
         )
-        if self.is_file:
-            self.loop = run(
-                ["losetup", "--find", "--partscan", "--show", self.path], capture=True
-            ).stdout.strip()
-            self.device = self.loop
-        else:
-            self.device = self.path
-            run(["partprobe", self.device], check=False)
-        run(["udevadm", "settle"])
+        run(["partprobe", self.device], check=False)
+        # udevadm settle is optional (not in the required tool list): it
+        # waits for udev in the host. When it is absent, or when it returns
+        # a non-zero code, wait_partition still polls /proc/partitions
+        # through ensure_device_node.
+        try:
+            run(["udevadm", "settle"], check=False)
+        except InstallError:
+            pass
         for index in (1, 2, 3):
             self.wait_partition(index)
 
@@ -259,7 +303,7 @@ class Target:
     def wait_partition(self, index):
         path = self.partition(index)
         for _ in range(100):
-            if os.path.exists(path):
+            if ensure_device_node(path):
                 return path
             time.sleep(0.1)
         raise InstallError(f"partition did not appear: {path}")
@@ -303,7 +347,7 @@ class Installer:
             self.mounts.remove(target)
 
     def chroot(self, *args, input_text=None):
-        return run(["chroot", self.root, *args], input_text=input_text)
+        return run(["chroot", self.root, *args], input_text=input_text, capture=True)
 
     # ------------------------------------------------------------- phases
     def preflight(self):
@@ -344,7 +388,7 @@ class Installer:
         run(["cryptsetup", "open", "--key-file", pass_file, luks, "cryptroot"])
         self.mapper = "/dev/mapper/cryptroot"
         for _ in range(100):
-            if os.path.exists(self.mapper):
+            if ensure_device_node(self.mapper):
                 break
             time.sleep(0.1)
         else:
@@ -518,7 +562,7 @@ GRUB_DISABLE_LINUX_UUID=true
         os.sync()
 
     def verify(self):
-        self.step("Verifying the installed system")
+        print("\nVerifying the installed system", flush=True)
         if not glob.glob(os.path.join(self.root, "boot", "initrd.img-*")):
             raise InstallError("no initramfs was generated")
         grub_cfg = os.path.join(self.root, "boot/grub/grub.cfg")

@@ -41,8 +41,14 @@ path must not exist yet.
 }
 ```
 
-`target` can be a block device or a disk image file (the installer attaches it
-with `losetup --partscan`). `rootfs` is a prepared tree that already contains
+`target` can be a block device or a disk image file. For an image file the
+installer attaches it with `losetup` first and partitions through the loop
+device, then rereads the partition table with `partprobe` (`parted` package).
+Required host tools: `cryptsetup`, `sgdisk`, `mkfs.vfat`, `mkfs.ext4`,
+`mkfs.btrfs`, `rsync`, `chroot`, `blkid`, `partprobe`. In containers without
+udev, partition nodes are created from `/proc/partitions` when the kernel
+has registered them but no `/dev` node exists yet.
+`rootfs` is a prepared tree that already contains
 the kernel, `cryptsetup-initramfs`, `initramfs-tools` and GRUB EFI packages.
 
 ## Safety checks
