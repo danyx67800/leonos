@@ -150,7 +150,7 @@ save_tree
 timeout "$TIMEOUT" "$QEMU" $QEMU_FLAGS \
     -m 2048 \
     -display none \
-    -serial unix:"$SERIAL_SOCK",server,nowait -serial file:"$LOG" \
+    -serial unix:"$SERIAL_SOCK",server,nowait,logfile="$LOG" \
     -qmp unix:"$MONSOCK",server,nowait \
     -cdrom "$ISO" \
     -boot order=d \
@@ -181,8 +181,12 @@ while [ "$(date +%s)" -lt "$DEADLINE" ]; do
         screendump || echo "mid-boot screendump failed"
         ls -l "$SHOT" 2>/dev/null || true
     fi
-    # Re-press Enter occasionally: harmless once the kernel owns the console.
-    if [ $((LEFT % 60)) -lt 5 ]; then
+    # Re-press Enter occasionally until the kernel takes the console:
+    # while GRUB owns it, Enter boots. After that, serial input would
+    # reach the login prompt (auto-login typed as usernames -> failure).
+    if grep -Eq '\[[[:space:]][0-9]+\.[0-9]+\]' "$LOG" 2>/dev/null; then
+        : # kernel messages on serial: stop pressing Enter
+    elif [ $((LEFT % 60)) -lt 5 ]; then
         send_enter >/dev/null 2>&1 || true
     fi
 done
