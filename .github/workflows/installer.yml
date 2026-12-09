@@ -70,11 +70,19 @@ jobs:
       - name: Install into a disk image and verify
         timeout-minutes: 20
         run: |
-          # Stream output with a timestamp on each line. If a command
-          # hangs, the last timestamp shows where the step stopped.
-          sudo bash tests/install-test.sh "${{ matrix.arch }}" "${{ matrix.boot }}" 2>&1 \
-            | while IFS= read -r line; do printf '%s %s\n' "$(date +%H:%M:%S)" "$line"; done
-          echo "install step exit: ${PIPESTATUS[0]}"
+          # Write output to a file first, then print it with a timestamp
+          # on each line. Do NOT pipe the test into the timestamp reader:
+          # a background process left by the installer (chroot mounts of
+          # host /run and /sys) inherits the pipe and keeps the step open
+          # after the test exits with 0, so GitHub never sees the step end.
+          # With a file, the step ends as soon as the test process exits.
+          sudo bash tests/install-test.sh "${{ matrix.arch }}" "${{ matrix.boot }}" \
+            > install-test-output.log 2>&1
+          rc=$?
+          while IFS= read -r line; do printf '%s %s\n' "$(date +%H:%M:%S)" "$line"; done \
+            < install-test-output.log
+          echo "install step exit: $rc"
+          exit "$rc"
 
       - name: Upload installer logs
         if: always()

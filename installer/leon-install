@@ -330,10 +330,12 @@ class Installer:
         self.step_index += 1
         print(f"\n[{self.step_index}/8] {text}", flush=True)
 
-    def mount(self, source, target, options=None, rbind=False):
+    def mount(self, source, target, options=None, rbind=False, bind=False):
         os.makedirs(target, exist_ok=True)
         args = ["mount"]
-        if rbind:
+        if bind:
+            args.append("--bind")
+        elif rbind:
             args.append("--rbind")
         elif options:
             args += ["-o", options]
@@ -451,9 +453,13 @@ class Installer:
             )
         # useradd/passwd and the bootloader tools need a live /dev, /proc
         # and /sys inside the chroot. Mount them once, here, and keep them
-        # until cleanup.
+        # until cleanup. Use plain --bind, not --rbind: a recursive bind
+        # of the host /run and /sys pulls in nested host mounts
+        # (run/user/<uid>, sys/fs/cgroup) that stay busy at unmount time
+        # and leave the cryptroot volume in use. Plain binds mount only
+        # the top directory and unmount cleanly.
         for directory in ("dev", "proc", "sys", "run"):
-            self.mount("/" + directory, os.path.join(self.root, directory), rbind=True)
+            self.mount("/" + directory, os.path.join(self.root, directory), bind=True)
 
     def system_files(self):
         self.step("Writing fstab, crypttab, hostname and hardening")
