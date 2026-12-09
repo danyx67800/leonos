@@ -11,7 +11,7 @@ if [ "${LEONOS_SHELL_SHOTS_INNER:-0}" != "1" ]; then
     LEONOS_SHELL_SHOTS_INNER=1 exec dbus-run-session -- "$0" "$@"
 fi
 
-here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+here=$(cd -- "$(dirname "$0")" && pwd)
 root=${LEONOS_ROOT:-$here/..}
 out=${1:-"$root/out"}
 shell_bin="$root/shell/build/leon-shell"
