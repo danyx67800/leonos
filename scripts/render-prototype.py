@@ -122,6 +122,8 @@ def main():
         return 1
 
     out = Path(args.out)
+    if not out.is_absolute():
+        out = ROOT / out
     out.mkdir(parents=True, exist_ok=True)
     shots = []
     for name, attr in VARIANTS:
