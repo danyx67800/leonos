@@ -43,7 +43,15 @@ case "$ARCH" in
         ;;
     arm64|aarch64)
         QEMU=qemu-system-aarch64
-        QEMU_FLAGS="-machine virt"
+        QEMU_FLAGS="-machine virt -cpu max"
+        # arm64 live ISOs boot via UEFI only: QEMU virt needs firmware,
+        # otherwise it drops to the UEFI shell ("parallel0 console").
+        for fw in /usr/share/qemu-efi-aarch64/QEMU_EFI.fd /usr/share/AAVMF/AAVMF_CODE.fd /usr/share/qemu-efi-arm/QEMU_EFI.fd; do
+            if [ -f "$fw" ]; then
+                QEMU_FLAGS="$QEMU_FLAGS -bios $fw"
+                break
+            fi
+        done
         ;;
     *) echo "unknown arch $ARCH" >&2; exit 2 ;;
 esac
@@ -77,6 +85,30 @@ def cmd(obj):
 cmd({"execute": "qmp_capabilities"})
 r = cmd({"execute": "screendump", "arguments": {"filename": out}})
 print("screendump result:", r)
+s.close()
+PYEOF
+}
+
+send_enter() {
+    # GRUB menu waits for Enter on this config (no boot timeout set).
+    # Send Ret via QMP send-key a few times until the kernel starts.
+    python3 - "$MONSOCK" <<'PYEOF'
+import socket, json, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(15)
+s.connect(sys.argv[1])
+f = s.makefile("rw")
+f.readline()
+def cmd(obj):
+    f.write(json.dumps(obj) + "\n"); f.flush()
+    while True:
+        msg = json.loads(f.readline())
+        if "return" in msg or "error" in msg:
+            return msg
+cmd({"execute": "qmp_capabilities"})
+for _ in range(3):
+    r = cmd({"execute": "send-key", "arguments": {"keys": [{"type": "qcode", "data": "ret"}]}})
+    print("send-key ret:", json.dumps(r)[:200])
 s.close()
 PYEOF
 }
@@ -129,9 +161,15 @@ while [ "$(date +%s)" -lt "$DEADLINE" ]; do
     # Mid-boot screenshot after ~25% of the budget: shows GRUB menu state.
     if [ "$SHOT_DONE" -eq 0 ] && [ "$LEFT" -lt $((TIMEOUT * 3 / 4)) ]; then
         SHOT_DONE=1
+        echo "boot-test: pressing Enter to boot the first GRUB entry"
+        send_enter || echo "send-enter failed"
         echo "boot-test: mid-boot screenshot"
         screendump || echo "mid-boot screendump failed"
         ls -l "$SHOT" 2>/dev/null || true
+    fi
+    # Re-press Enter occasionally: harmless once the kernel owns the console.
+    if [ $((LEFT % 60)) -lt 5 ]; then
+        send_enter >/dev/null 2>&1 || true
     fi
 done
 
