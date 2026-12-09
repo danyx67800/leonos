@@ -51,6 +51,15 @@
 
 Chiavi private di firma: **mai nel repo**. Vivono solo come secret dell'Environment GitHub `release` (reviewer obbligatorio). Nel sistema installato sta solo la chiave pubblica, che non cambia via OTA senza procedura dedicata documentata.
 
+### 3.1 Installer (Fase 6)
+
+- LUKS2 su tutto il root (btrfs `@`/`@home`), Argon2id. `/boot` resta fuori da LUKS per compatibilità con GRUB; kernel e initrd non contengono dati utente. La manomissione di `/boot` è rilevabile solo con Secure Boot, non ancora integrato (limite dichiarato).
+- Recovery key: seconda chiave LUKS generata, scritta una volta su file 0600. Senza di essa il disco non si recupera.
+- Account: root bloccato (`passwd -l root`), l'utente installato è in `sudo`; SSH non abilitato.
+- Hardening sysctl scritto su `/etc/sysctl.d/90-leonos-hardening.conf`; verifica nel test di installazione.
+- Il backend rifiuta una configurazione leggibile da gruppo/altri, un target già montato, un disco sotto 8 GiB e (senza `wipe`) un disco con firme esistenti. La passphrase non appare mai sulla riga di comando.
+- Verifica: `tests/install-test.sh` controlla LUKS2, recovery key, fstab/crypttab, account, permessi e boot del disco installato (amd64, passphrase su seriale fino al login). arm64: installazione e verifiche, senza boot.
+
 ## 4. Rete
 
 | Misura | Dettaglio | Verifica |
@@ -112,6 +121,7 @@ Eseguita in CI e registrata nel report di fase. Esito binario per riga.
 
 | Fase | Implementato | Verificato | Note |
 |---|---|---|---|
+| 6 Installer | Backend `leon-install`: GPT, LUKS2/Argon2id + btrfs, recovery key, /boot ext4, GRUB EFI, utente sudo, root bloccato, hardening sysctl; prototipo UI Disk/Account/Confirm | test di installazione e boot del disco installato su amd64; install e verifiche su arm64 | live ISO con UI installante e rilevamento dischi non fatti; Secure Boot/TPM non verificati; hardware reale non provato |
 | 5 Privacy e Impostazioni | Servizio `leon-privacy` (D-Bus, JSON, retention 7 giorni, revoca persistente), client shell, pannello privacy con dati reali del servizio, finestra Impostazioni con Privacy/Updates/About e ricerca | test D-Bus su amd64 e arm64 (run `48346191216`): record, revoca/ripristino, retention, ordine, permessi 0600/0700; screenshot con feed live (run `48346968597`) | portali XDG non collegati: nessun evento reale nella 1.0 di questa fase; input di tastiera reale non provato; nessun socket di rete aperto dal servizio |
 | 4 Shell interattiva | Barra superiore con menu app, Dock, pannello privacy con revoca/ripristino, stati hover/focus/disabled, scala UI 100–200% | screenshot headless in CI su amd64 e arm64 (3 temi, stati, 150%), run `48340058956` | dati di esempio locali: nessun feed reale dai portali XDG (Fase 5); input da tastiera reale non provato; nessun nuovo servizio di rete |
 | 3 Compositor e shell | Compositor Smithay minimale, shell QML scheletro, gate contrasto e token | build + smoke Wayland su amd64 e arm64 (run `48329018569`); screenshot shell su amd64 e arm64 (run `48330298371`); nessuna porta di rete aperta dal compositor | DRM hardware, sessione interattiva e XWayland non verificati |

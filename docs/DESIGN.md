@@ -130,6 +130,23 @@ Tre wallpaper **originali**, procedurali o disegnati (SVG generato da script ver
 - La ricerca filtra le pagine per titolo; nessun risultato mostra un
   messaggio, non una lista vuota senza spiegazione.
 
+### 10.2 Installer (Fase 6)
+
+- Flusso: **Disk → Account → Confirm**. Una decisione per schermata.
+- Card centrata, larghezza massima 720px logici; indicatore di passo
+  testuale (1 Disk · 2 Account · 3 Confirm); footer con Back/Continue.
+  "Install" è l'unica azione con accento pieno.
+- Disk: un solo disco selezionato, dimensione reale, avviso che il disco
+  viene cancellato. Nessuna opzione avanzata in questa fase.
+- Account: nome completo, username, password; nota che root resta
+  disabilitato e che l'utente può usare sudo.
+- Confirm: riepilogo (disco, LUKS2, btrfs, utente, hostname) e avviso
+  esplicito che i dati vengono cancellati. Dopo l'installazione la chiave
+  di recupero è mostrata una volta (testo; QR in una fase successiva).
+- Niente marketing, nessun consenso pre-selezionato, niente telemetria.
+- In Fase 6 la UI è un prototipo navigabile; il backend reale è testato in
+  CI. Il collegamento UI→backend privilegiato arriva con l'immagine live.
+
 ## 11. Processo obbligatorio (Fase 2+)
 
 1. Prototipo statico (HTML/CSS o QML) prima dell'implementazione.

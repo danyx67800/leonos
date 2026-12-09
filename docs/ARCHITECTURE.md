@@ -108,6 +108,7 @@ Ogni nuova dipendenza va registrata **prima** dell'adozione: licenza, manutenzio
 | minisign | ISC | jedisct1 | piccolo binario | Firma manifest OTA (ed25519) | 7 |
 | Qt 6 D-Bus (`Qt6::DBus`, pacchetto `libqt6dbus6`) | LGPL-3.0 | Qt / Debian | già in `qt6-base-dev` | IPC del servizio privacy e client della shell | 5 |
 | dbus / gdbus / dbus-run-session | GPL-2.0+ o AFL-2.1 | freedesktop, stabile | strumenti di sistema | Session bus privato per test e screenshot; non spedito come dipendenza dell'app | 5 |
+| Strumenti installer: sgdisk, cryptsetup, mkfs.vfat/ext4/btrfs, rsync, debootstrap | GPL-2.0 / GPL-3.0 | Debian, attivi | strumenti di sistema, non linkati | Partizionamento, cifratura, filesystem, copia del rootfs e test dell'installer | 6 |
 | gitleaks (CI/pre-commit) | MIT | attivo | tool CI | Blocca segreti nel repo pubblico | 1 |
 | actionlint (CI) | MIT | attivo (rhysd) | tool CI | Lint workflow; **non** controlla pin SHA né permessi: per questo servono review + pin manuali | 1 |
 | shellcheck (CI) | GPL-3.0 | attivo | tool CI | Lint script shell | 1 |
@@ -224,7 +225,40 @@ retention e revoca, ma nessun portale scrive eventi reali. Gli screenshot
 usano eventi inseriti via D-Bus dal test. Il collegamento ai portali arriva con
 l'integrazione Flatpak (fase successiva).
 
-## 10. Non-obiettivi
+## 10. Installer (Fase 6)
+
+`installer/leon-install` è un backend non interattivo, guidato da un file
+JSON. La UI scrive la configurazione e lo esegue con privilegi. Python 3
+(solo standard library), nessun accesso alla rete.
+
+| Passo | Scelta |
+|---|---|
+| Tabella | GPT: `p1` ESP 512 MiB FAT32 · `p2` /boot 1 GiB ext4 · `p3` LUKS2 |
+| Root | btrfs con subvolumi `@` e `@home` dentro LUKS2 (Argon2id) |
+| /boot | **fuori** da LUKS: GRUB carica kernel e initrd senza cryptodisk; il root si sblocca nell'initramfs |
+| Chiave | passphrase utente + recovery key generata, seconda chiave LUKS, scritta una volta con permessi 0600 |
+| Boot | GRUB EFI in modalità `--removable` (EFI/BOOT/BOOTX64.EFI o BOOTAA64.EFI) |
+| Account | utente in `sudo`, root bloccato, nessun SSH abilitato |
+| Hardening | sysctl di `docs/SECURITY.md` in `/etc/sysctl.d/90-leonos-hardening.conf` |
+| Payload | albero root preparato (nella live: debootstrap); il test usa debootstrap in un container `debian:trixie` |
+
+Perché `/boot` è fuori da LUKS: GRUB di Debian non sblocca LUKS2 con
+Argon2id. Tenere kernel e initrd su ext4 permette LUKS2 con Argon2id, più
+forte. Kernel e initrd non contengono dati utente; la protezione dalla
+manomissione dipende da Secure Boot, non ancora integrato (dichiarato).
+
+Verifica di Fase 6: lo script `tests/install-test.sh` installa su un'immagine
+disco con un rootfs Debian trixie, controlla LUKS2, subvolumi, fstab,
+crypttab, utente, permessi e GRUB, apre il volume con password e recovery
+key, e avvia il disco installato in QEMU/OVMF (amd64) chiedendo la
+passphrase su console seriale fino al prompt di login. Su arm64 l'installazione
+e le verifiche girano; l'avvio del disco arm64 non è coperto in questa fase.
+
+Non fatto in Fase 6: immagine live con la UI dell'installer, rilevamento
+dischi reale, collegamento UI→backend privilegiato, Secure Boot/shim, TPM,
+installazione su hardware reale.
+
+## 11. Non-obiettivi
 
 - Nessun kernel/driver riscritto.
 - Nessun motore browser custom nella 1.0.

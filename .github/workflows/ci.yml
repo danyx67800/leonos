@@ -42,6 +42,7 @@ jobs:
           shellcheck tests/privacy-service-test.sh
           shellcheck tests/privacy-seed.sh
           shellcheck tests/shell-screenshots.sh
+          shellcheck tests/install-test.sh tests/installed-boot-test.sh
           shellcheck image/config/hooks/normal/0100-leonos-hardening.hook.chroot
 
   gitleaks:

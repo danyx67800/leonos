@@ -1,0 +1,602 @@
+#!/usr/bin/env python3
+"""LeonOS installer backend (Phase 6).
+
+Non-interactive, config-driven installer for one disk:
+
+  GPT: p1 ESP (FAT32, 512 MiB) | p2 /boot (ext4, 1 GiB) | p3 LUKS2 + btrfs
+
+/boot stays outside LUKS so GRUB can load the kernel without cryptodisk;
+the root is unlocked by the initramfs with LUKS2/Argon2id. A prepared root
+filesystem is copied in, then user, fstab, crypttab, initramfs, GRUB and the
+hardening files are written. No network access. Root is required.
+
+The installer UI writes the JSON config and runs this tool. See README.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import secrets
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+GIB = 1024 ** 3
+MIN_TARGET_SIZE = 8 * GIB
+HOSTNAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,62}$")
+USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+TOOLS = (
+    "sgdisk",
+    "wipefs",
+    "cryptsetup",
+    "mkfs.vfat",
+    "mkfs.ext4",
+    "mkfs.btrfs",
+    "mount",
+    "umount",
+    "rsync",
+    "chroot",
+    "blkid",
+    "udevadm",
+)
+
+GRUB_TARGETS = {
+    "amd64": "x86_64-efi",
+    "arm64": "arm64-efi",
+}
+
+HARDENING = """\
+kernel.kptr_restrict=2
+kernel.dmesg_restrict=1
+kernel.unprivileged_bpf_disabled=2
+kernel.yama.ptrace_scope=1
+"""
+
+
+class InstallError(Exception):
+    """A condition the installer must not continue past."""
+
+
+def run(args, *, check=True, capture=False, input_text=None):
+    """Run one command with a list of arguments (no shell)."""
+    pretty = " ".join(shlex.quote(str(part)) for part in args)
+    print(f"+ {pretty}", flush=True)
+    kwargs = {"text": True, "check": False, "input": input_text}
+    if capture:
+        kwargs["stdout"] = subprocess.PIPE
+    try:
+        result = subprocess.run([str(part) for part in args], **kwargs)
+    except FileNotFoundError as exc:
+        raise InstallError(f"tool not found: {exc.filename}") from exc
+    if check and result.returncode != 0:
+        raise InstallError(f"command failed ({result.returncode}): {pretty}")
+    return result
+
+
+def write_file(path, content, mode=0o644):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(content)
+    os.chmod(path, mode)
+
+
+def file_mode_ok(path):
+    try:
+        mode = os.stat(path).st_mode
+    except OSError as exc:
+        raise InstallError(f"cannot stat {path}: {exc}") from exc
+    return stat.S_ISREG(mode) and not (mode & 0o077)
+
+
+def check_tools():
+    missing = [name for name in TOOLS if shutil.which(name) is None]
+    if missing:
+        raise InstallError("missing tools: " + ", ".join(missing))
+
+
+def is_mounted_or_has_mounted_parts(path):
+    real = os.path.realpath(path)
+    with open("/proc/mounts", encoding="utf-8") as handle:
+        for line in handle:
+            source = line.split()[0]
+            if source == real:
+                return True
+            if source.startswith(real):
+                rest = source[len(real):]
+                if rest and (rest[0].isdigit() or (rest[0] == "p" and rest[1:2].isdigit())):
+                    return True
+    return False
+
+
+def load_config(path):
+    try:
+        st = os.stat(path)
+    except OSError as exc:
+        raise InstallError(f"cannot read config {path}: {exc}") from exc
+    if not stat.S_ISREG(st.st_mode):
+        raise InstallError("config must be a regular file")
+    if st.st_mode & 0o077:
+        raise InstallError("config file must be mode 600 (no group/other access)")
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise InstallError(f"invalid config JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise InstallError("config must be a JSON object")
+
+    target = data.get("target")
+    if not isinstance(target, str) or not target:
+        raise InstallError("config.target is required")
+
+    hostname = data.get("hostname", "leonos")
+    if not isinstance(hostname, str) or not HOSTNAME_RE.match(hostname):
+        raise InstallError("config.hostname is not a valid hostname")
+
+    user = data.get("user")
+    if not isinstance(user, dict):
+        raise InstallError("config.user is required")
+    name = user.get("name")
+    if not isinstance(name, str) or not USERNAME_RE.match(name):
+        raise InstallError("config.user.name is not a valid username")
+    full_name = user.get("full_name") or name
+    if not isinstance(full_name, str) or not full_name.strip():
+        raise InstallError("config.user.full_name is not valid")
+
+    password = user.get("password")
+    password_file = user.get("password_file")
+    if password_file:
+        if not isinstance(password_file, str) or not password_file:
+            raise InstallError("config.user.password_file is not valid")
+        if not file_mode_ok(password_file):
+            raise InstallError("password file must be mode 600 (no group/other access)")
+        try:
+            password = Path(password_file).read_text(encoding="utf-8").rstrip("\r\n")
+        except OSError as exc:
+            raise InstallError(f"cannot read password file: {exc}") from exc
+    if not isinstance(password, str) or len(password) < 8:
+        raise InstallError("password must be at least 8 characters")
+
+    rootfs = data.get("rootfs")
+    if not isinstance(rootfs, str) or not os.path.isdir(rootfs):
+        raise InstallError("config.rootfs must be a directory")
+    if not os.path.isfile(os.path.join(rootfs, "etc/os-release")):
+        raise InstallError("rootfs does not look like a Linux root (etc/os-release)")
+
+    recovery_out = data.get("recovery_out")
+    if not isinstance(recovery_out, str) or not recovery_out:
+        raise InstallError("config.recovery_out is required")
+    recovery_out = os.path.abspath(recovery_out)
+    if os.path.exists(recovery_out):
+        raise InstallError(f"recovery_out already exists: {recovery_out}")
+
+    return {
+        "target": target,
+        "hostname": hostname,
+        "user": {"name": name, "full_name": full_name, "password": password},
+        "rootfs": os.path.abspath(rootfs),
+        "recovery_out": recovery_out,
+        "wipe": bool(data.get("wipe", False)),
+    }
+
+
+class Target:
+    """One disk or disk image, with its loop device when the target is a file."""
+
+    def __init__(self, path, wipe):
+        self.path = os.path.abspath(path)
+        try:
+            st = os.stat(self.path)
+        except OSError as exc:
+            raise InstallError(f"target does not exist: {self.path}") from exc
+        self.is_file = stat.S_ISREG(st.st_mode)
+        if self.is_file:
+            self.size = st.st_size
+        elif stat.S_ISBLK(st.st_mode):
+            self.size = int(
+                run(["blockdev", "--getsize64", self.path], capture=True).stdout.strip()
+            )
+        else:
+            raise InstallError("target must be a block device or a disk image file")
+        if self.size < MIN_TARGET_SIZE:
+            raise InstallError(
+                f"target is too small: {self.size / GIB:.1f} GiB (minimum 8 GiB)"
+            )
+        if is_mounted_or_has_mounted_parts(self.path):
+            raise InstallError("target (or a partition) is mounted; unmount it first")
+        self.wipe = wipe
+        self.device = None
+        self.loop = None
+
+    def prepare(self):
+        signatures = run(["wipefs", "-n", self.path], capture=True).stdout.strip()
+        if signatures and not self.wipe:
+            raise InstallError(
+                "target has existing signatures; set wipe=true to erase it"
+            )
+        run(["wipefs", "-a", self.path])
+        run(
+            [
+                "sgdisk",
+                "--clear",
+                "--set-alignment=2048",
+                "--new=1:0:+512M",
+                "--typecode=1:ef00",
+                "--change-name=1:LEONOS-ESP",
+                "--new=2:0:+1024M",
+                "--typecode=2:8300",
+                "--change-name=2:LEONOS-BOOT",
+                "--new=3:0:0",
+                "--typecode=3:8309",
+                "--change-name=3:LEONOS-ROOT",
+                self.path,
+            ]
+        )
+        if self.is_file:
+            self.loop = run(
+                ["losetup", "--find", "--partscan", "--show", self.path], capture=True
+            ).stdout.strip()
+            self.device = self.loop
+        else:
+            self.device = self.path
+            run(["partprobe", self.device], check=False)
+        run(["udevadm", "settle"])
+        for index in (1, 2, 3):
+            self.wait_partition(index)
+
+    def partition(self, index):
+        suffix = "p" if self.device[-1].isdigit() else ""
+        return f"{self.device}{suffix}{index}"
+
+    def wait_partition(self, index):
+        path = self.partition(index)
+        for _ in range(100):
+            if os.path.exists(path):
+                return path
+            time.sleep(0.1)
+        raise InstallError(f"partition did not appear: {path}")
+
+    def cleanup(self):
+        if self.loop:
+            run(["losetup", "-d", self.loop], check=False)
+            self.loop = None
+
+
+class Installer:
+    def __init__(self, config):
+        self.config = config
+        self.target = Target(config["target"], config["wipe"])
+        self.rootfs = config["rootfs"]
+        self.root = None
+        self.workdir = None
+        self.mounts = []
+        self.mapper = None
+        self.step_index = 0
+
+    # ------------------------------------------------------------- helpers
+    def step(self, text):
+        self.step_index += 1
+        print(f"\n[{self.step_index}/8] {text}", flush=True)
+
+    def mount(self, source, target, options=None, rbind=False):
+        os.makedirs(target, exist_ok=True)
+        args = ["mount"]
+        if rbind:
+            args.append("--rbind")
+        elif options:
+            args += ["-o", options]
+        args += [source, target]
+        run(args)
+        self.mounts.append(target)
+
+    def unmount(self, target):
+        run(["umount", "-R", target], check=False)
+        if target in self.mounts:
+            self.mounts.remove(target)
+
+    def chroot(self, *args, input_text=None):
+        return run(["chroot", self.root, *args], input_text=input_text)
+
+    # ------------------------------------------------------------- phases
+    def preflight(self):
+        self.step_index = 0
+        self.step("Preflight")
+        check_tools()
+        if not self.target.is_file:
+            print(f"target: {self.target.path} ({self.target.size / GIB:.1f} GiB)")
+        else:
+            print(f"target image: {self.target.path} ({self.target.size / GIB:.1f} GiB)")
+        print(f"rootfs: {self.rootfs}")
+        print(f"recovery key will be written to: {self.config['recovery_out']}")
+
+    def partition(self):
+        self.step("Partitioning the disk (GPT)")
+        self.target.prepare()
+
+    def crypto(self):
+        self.step("Creating the LUKS2 volume")
+        self.workdir = tempfile.mkdtemp(prefix="leon-install-")
+        self.root = os.path.join(self.workdir, "root")
+        pass_file = os.path.join(self.workdir, "passphrase")
+        write_file(pass_file, self.config["user"]["password"], 0o600)
+
+        luks = self.target.partition(3)
+        run(
+            [
+                "cryptsetup",
+                "luksFormat",
+                "--type",
+                "luks2",
+                "--batch-mode",
+                "--key-file",
+                pass_file,
+                luks,
+            ]
+        )
+        run(["cryptsetup", "open", "--key-file", pass_file, luks, "cryptroot"])
+        self.mapper = "/dev/mapper/cryptroot"
+        for _ in range(100):
+            if os.path.exists(self.mapper):
+                break
+            time.sleep(0.1)
+        else:
+            raise InstallError("cryptroot mapper did not appear")
+
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        raw = "".join(secrets.choice(alphabet) for _ in range(20))
+        recovery = "LEON-" + "-".join(raw[i:i + 5] for i in range(0, 20, 5))
+        recovery_tmp = os.path.join(self.workdir, "recovery-key")
+        write_file(recovery_tmp, recovery, 0o600)
+        run(
+            [
+                "cryptsetup",
+                "luksAddKey",
+                "--key-file",
+                pass_file,
+                luks,
+                recovery_tmp,
+            ]
+        )
+        os.unlink(recovery_tmp)
+        write_file(self.config["recovery_out"], recovery, 0o600)
+
+    def filesystems(self):
+        self.step("Creating filesystems and btrfs subvolumes")
+        run(["mkfs.vfat", "-F", "32", "-n", "LEONOS-ESP", self.target.partition(1)])
+        run(["mkfs.ext4", "-q", "-F", "-L", "LEONOS-BOOT", self.target.partition(2)])
+        run(["mkfs.btrfs", "-q", "-f", "-L", "LEONOS-ROOT", self.mapper])
+
+        os.makedirs(self.root, exist_ok=True)
+        self.mount(self.mapper, self.root)
+        run(["btrfs", "subvolume", "create", os.path.join(self.root, "@")])
+        run(["btrfs", "subvolume", "create", os.path.join(self.root, "@home")])
+        self.unmount(self.root)
+
+        self.mount(self.mapper, self.root, "subvol=@,compress=zstd:1")
+        home = os.path.join(self.root, "home")
+        os.makedirs(home, exist_ok=True)
+        self.mount(self.mapper, home, "subvol=@home,compress=zstd:1")
+        boot = os.path.join(self.root, "boot")
+        os.makedirs(boot, exist_ok=True)
+        self.mount(self.target.partition(2), boot)
+        esp = os.path.join(boot, "efi")
+        os.makedirs(esp, exist_ok=True)
+        self.mount(self.target.partition(1), esp)
+
+    def copy_payload(self):
+        self.step("Copying the root filesystem")
+        excludes = ("/dev/*", "/proc/*", "/sys/*", "/run/*", "/tmp/*")
+        command = ["rsync", "-aHAX", "--numeric-ids"]
+        command += [f"--exclude={item}" for item in excludes]
+        command += [self.rootfs + "/", self.root + "/"]
+        run(command)
+        for directory in ("dev", "proc", "sys", "run", "tmp"):
+            os.makedirs(os.path.join(self.root, directory), exist_ok=True)
+        os.chmod(os.path.join(self.root, "tmp"), 0o1777)
+        if not glob.glob(os.path.join(self.root, "boot", "vmlinuz-*")):
+            raise InstallError(
+                "rootfs has no kernel in /boot; the payload must include linux-image-*"
+            )
+
+    def system_files(self):
+        self.step("Writing fstab, crypttab, hostname and hardening")
+        esp_uuid = run(
+            ["blkid", "-s", "UUID", "-o", "value", self.target.partition(1)],
+            capture=True,
+        ).stdout.strip()
+        boot_uuid = run(
+            ["blkid", "-s", "UUID", "-o", "value", self.target.partition(2)],
+            capture=True,
+        ).stdout.strip()
+        luks_uuid = run(
+            ["cryptsetup", "luksUUID", self.target.partition(3)], capture=True
+        ).stdout.strip()
+
+        root = self.root
+        hostname = self.config["hostname"]
+
+        write_file(
+            os.path.join(root, "etc/fstab"),
+            f"""# /etc/fstab — generated by leon-install
+UUID={esp_uuid} /boot/efi vfat umask=0077 0 1
+UUID={boot_uuid} /boot ext4 defaults 0 2
+/dev/mapper/cryptroot / btrfs subvol=@,compress=zstd:1 0 0
+/dev/mapper/cryptroot /home btrfs subvol=@home,compress=zstd:1 0 0
+""",
+        )
+        write_file(
+            os.path.join(root, "etc/crypttab"),
+            f"# /etc/crypttab — generated by leon-install\n"
+            f"cryptroot UUID={luks_uuid} none luks\n",
+        )
+        write_file(os.path.join(root, "etc/hostname"), hostname + "\n")
+        write_file(
+            os.path.join(root, "etc/hosts"),
+            f"127.0.0.1 localhost\n127.0.1.1 {hostname}\n",
+        )
+        write_file(
+            os.path.join(root, "etc/leonos-release"),
+            'NAME="LeonOS"\nVERSION="0.1.0"\nPHASE="6"\n'
+            'HOME_URL="https://github.com/danyx67800/leonos"\n',
+        )
+        write_file(os.path.join(root, "etc/issue"), "LeonOS \\n \\l\n\n")
+        write_file(
+            os.path.join(root, "etc/sysctl.d/90-leonos-hardening.conf"), HARDENING
+        )
+        write_file(
+            os.path.join(root, "etc/default/grub"),
+            """GRUB_DEFAULT=0
+GRUB_TIMEOUT=3
+GRUB_TIMEOUT_STYLE=menu
+GRUB_DISTRIBUTOR="LeonOS"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet"
+GRUB_CMDLINE_LINUX="root=/dev/mapper/cryptroot console=tty0 console=ttyS0,115200n8"
+GRUB_DISABLE_LINUX_UUID=true
+""",
+        )
+        ssh_dir = os.path.join(root, "etc/ssh")
+        if os.path.isdir(ssh_dir):
+            write_file(
+                os.path.join(ssh_dir, "sshd_config.d/99-leonos.conf"),
+                "PermitRootLogin no\nPasswordAuthentication no\n",
+            )
+        for unit in ("ssh.service", "sshd.service"):
+            link = os.path.join(
+                root, "etc/systemd/system/multi-user.target.wants", unit
+            )
+            if os.path.islink(link):
+                os.unlink(link)
+
+        wants = os.path.join(root, "etc/systemd/system/getty.target.wants")
+        os.makedirs(wants, exist_ok=True)
+        getty = os.path.join(wants, "serial-getty@ttyS0.service")
+        if not os.path.lexists(getty):
+            os.symlink("/lib/systemd/system/serial-getty@.service", getty)
+
+    def user_account(self):
+        self.step("Creating the user account")
+        name = self.config["user"]["name"]
+        full_name = self.config["user"]["full_name"]
+        password = self.config["user"]["password"]
+        self.chroot(
+            "useradd", "-m", "-s", "/bin/bash", "-c", full_name, "-G", "sudo", name
+        )
+        self.chroot("chpasswd", input_text=f"{name}:{password}\n")
+        self.chroot("passwd", "-l", "root")
+
+    def boot_setup(self):
+        self.step("Building initramfs and installing GRUB")
+        for directory in ("dev", "proc", "sys", "run"):
+            self.mount("/" + directory, os.path.join(self.root, directory), rbind=True)
+
+        arch = self.chroot("dpkg", "--print-architecture").stdout.strip()
+        grub_target = GRUB_TARGETS.get(arch)
+        if not grub_target:
+            raise InstallError(f"unsupported rootfs architecture: {arch}")
+
+        self.chroot("update-initramfs", "-u", "-k", "all")
+        self.chroot(
+            "grub-install",
+            "--target",
+            grub_target,
+            "--efi-directory=/boot/efi",
+            "--boot-directory=/boot",
+            "--removable",
+            "--no-nvram",
+        )
+        self.chroot("update-grub")
+        os.sync()
+
+    def verify(self):
+        self.step("Verifying the installed system")
+        if not glob.glob(os.path.join(self.root, "boot", "initrd.img-*")):
+            raise InstallError("no initramfs was generated")
+        grub_cfg = os.path.join(self.root, "boot/grub/grub.cfg")
+        if not os.path.isfile(grub_cfg):
+            raise InstallError("GRUB configuration missing")
+        content = Path(grub_cfg).read_text(encoding="utf-8", errors="replace")
+        if "cryptroot" not in content:
+            raise InstallError("GRUB configuration does not reference cryptroot")
+        efi_dir = os.path.join(self.root, "boot/efi/EFI/BOOT")
+        if not os.path.isfile(os.path.join(efi_dir, "BOOTX64.EFI")) and not os.path.isfile(
+            os.path.join(efi_dir, "BOOTAA64.EFI")
+        ):
+            raise InstallError("no removable EFI boot file was installed")
+        fstab = Path(os.path.join(self.root, "etc/fstab")).read_text(encoding="utf-8")
+        if "subvol=@" not in fstab or "cryptroot" not in Path(
+            os.path.join(self.root, "etc/crypttab")
+        ).read_text(encoding="utf-8"):
+            raise InstallError("fstab or crypttab is incomplete")
+        print("verification: OK")
+
+    def cleanup(self):
+        for target in reversed(self.mounts):
+            run(["umount", "-R", target], check=False)
+        self.mounts.clear()
+        if self.mapper and os.path.exists(self.mapper):
+            run(["cryptsetup", "close", "cryptroot"], check=False)
+            self.mapper = None
+        self.target.cleanup()
+        if self.workdir and os.path.isdir(self.workdir):
+            shutil.rmtree(self.workdir, ignore_errors=True)
+
+    def execute(self):
+        self.preflight()
+        try:
+            self.partition()
+            self.crypto()
+            self.filesystems()
+            self.copy_payload()
+            self.system_files()
+            self.user_account()
+            self.boot_setup()
+            self.verify()
+        finally:
+            self.cleanup()
+
+    def summary(self):
+        print("\nINSTALL OK")
+        print(f"  target:   {self.target.path}")
+        print(f"  user:     {self.config['user']['name']}")
+        print(f"  recovery: {self.config['recovery_out']} (mode 600)")
+        print("  store the recovery key now; the installer does not show it again")
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(
+        prog="leon-install",
+        description="LeonOS installer backend: one disk, LUKS2, btrfs, no network.",
+    )
+    parser.add_argument("--config", required=True, help="JSON config, mode 600")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="validate the config and target only"
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        if os.geteuid() != 0:
+            raise InstallError("run as root (the installer needs to write the disk)")
+        config = load_config(args.config)
+        installer = Installer(config)
+        if args.dry_run:
+            installer.preflight()
+            print("dry run: OK (nothing was written)")
+            return 0
+        installer.execute()
+        installer.summary()
+        return 0
+    except InstallError as exc:
+        print(f"leon-install: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

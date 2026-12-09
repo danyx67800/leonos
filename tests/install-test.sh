@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Install LeonOS into a disk image with installer/leon-install and verify the
+# result. Root only, Linux only (loop devices, LUKS, QEMU).
+#
+# Usage: install-test.sh [amd64|arm64] [yes|no]
+#   amd64 yes  -> install, verify, boot the installed disk
+#   arm64 no   -> install and verify only
+set -euo pipefail
+
+ARCH=${1:-amd64}
+BOOT=${2:-yes}
+case "$ARCH" in
+    amd64) KERNEL=amd64; GRUB=amd64 ;;
+    arm64) KERNEL=arm64; GRUB=arm64 ;;
+    *) echo "unknown arch: $ARCH" >&2; exit 2 ;;
+esac
+[ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 2; }
+
+ROOT_DIR=$(cd "$(dirname "$0")/.." && pwd)
+WORK=$(mktemp -d /var/tmp/leon-install-test.XXXXXX)
+ROOTFS="$WORK/rootfs"
+IMAGE="$WORK/disk.img"
+MOUNT="$WORK/mnt"
+PASS="$WORK/passphrase"
+RECOVERY="$WORK/recovery.txt"
+CONFIG="$WORK/install.json"
+LOG="$ROOT_DIR/install-test-$ARCH.log"
+LOOP=""
+
+fail() {
+    echo "install-test FAIL: $*" >&2
+    exit 1
+}
+
+cleanup() {
+    set +e
+    umount -R "$MOUNT" 2>/dev/null
+    cryptsetup close verifyroot 2>/dev/null
+    cryptsetup close verifyrecovery 2>/dev/null
+    [ -n "$LOOP" ] && losetup -d "$LOOP" 2>/dev/null
+    rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+echo "install-test: building a Debian trixie rootfs for $ARCH (debootstrap in container)"
+mkdir -p "$ROOTFS"
+docker run --rm -v "$ROOTFS:/rootfs" debian:trixie bash -euc "
+    apt-get update -qq
+    apt-get install -y -qq debootstrap
+    debootstrap --arch=$ARCH --variant=minbase \
+      --include=systemd-sysv,initramfs-tools,cryptsetup-initramfs,linux-image-$KERNEL,grub-efi-$GRUB,btrfs-progs,sudo \
+      trixie /rootfs http://deb.debian.org/debian
+"
+
+printf '%s' 'leonos-test-pass' > "$PASS"
+chmod 600 "$PASS"
+truncate -s 10G "$IMAGE"
+
+cat > "$CONFIG" <<EOF
+{
+  "target": "$IMAGE",
+  "wipe": true,
+  "hostname": "leonos",
+  "rootfs": "$ROOTFS",
+  "recovery_out": "$RECOVERY",
+  "user": {
+    "name": "leon",
+    "full_name": "Leon Test",
+    "password_file": "$PASS"
+  }
+}
+EOF
+chmod 600 "$CONFIG"
+
+echo "install-test: running the installer"
+python3 "$ROOT_DIR/installer/leon-install" --config "$CONFIG" 2>&1 | tee "$LOG"
+
+echo "install-test: verifying the installed disk"
+LOOP=$(losetup --find --partscan --show "$IMAGE")
+udevadm settle
+for index in 1 2 3; do
+    [ -e "${LOOP}p${index}" ] || fail "missing partition p${index}"
+done
+
+cryptsetup isLuks "${LOOP}p3" || fail "p3 is not a LUKS volume"
+LUKS_DUMP=$(cryptsetup luksDump "${LOOP}p3")
+case "$LUKS_DUMP" in
+    *"Version: 2"*) ;;
+    *) fail "not LUKS2" ;;
+esac
+
+cryptsetup open --key-file "$PASS" "${LOOP}p3" verifyroot
+mkdir -p "$MOUNT"
+mount -o subvol=@ /dev/mapper/verifyroot "$MOUNT"
+
+grep -q '^NAME="LeonOS"' "$MOUNT/etc/leonos-release" || fail "missing leonos-release"
+grep -qx 'leonos' "$MOUNT/etc/hostname" || fail "wrong hostname"
+grep -q 'subvol=@home' "$MOUNT/etc/fstab" || fail "fstab lacks @home"
+grep -q '^cryptroot UUID=' "$MOUNT/etc/crypttab" || fail "crypttab entry missing"
+grep -q '^leon:' "$MOUNT/etc/shadow" || fail "user account missing"
+grep -q '^root:!' "$MOUNT/etc/shadow" || fail "root is not locked"
+grep -q 'unprivileged_bpf_disabled=2' \
+    "$MOUNT/etc/sysctl.d/90-leonos-hardening.conf" || fail "hardening file missing"
+grep -q 'console=ttyS0' "$MOUNT/etc/default/grub" || fail "serial console missing"
+
+mount "${LOOP}p2" "$MOUNT/boot"
+ls "$MOUNT"/boot/vmlinuz-* >/dev/null 2>&1 || fail "no kernel on /boot"
+ls "$MOUNT"/boot/initrd.img-* >/dev/null 2>&1 || fail "no initramfs on /boot"
+grep -q 'cryptroot' "$MOUNT/boot/grub/grub.cfg" || fail "GRUB does not reference cryptroot"
+
+mount "${LOOP}p1" "$MOUNT/boot/efi"
+if [ "$ARCH" = "amd64" ]; then
+    [ -f "$MOUNT/boot/efi/EFI/BOOT/BOOTX64.EFI" ] || fail "missing BOOTX64.EFI"
+else
+    [ -f "$MOUNT/boot/efi/EFI/BOOT/BOOTAA64.EFI" ] || fail "missing BOOTAA64.EFI"
+fi
+
+[ "$(stat -c %a "$RECOVERY")" = "600" ] || fail "recovery file mode is not 600"
+grep -q '^LEON-' "$RECOVERY" || fail "recovery key missing"
+
+umount "$MOUNT/boot/efi"
+umount "$MOUNT/boot"
+umount "$MOUNT"
+cryptsetup close verifyroot
+
+cryptsetup open --key-file "$RECOVERY" "${LOOP}p3" verifyrecovery
+cryptsetup close verifyrecovery
+
+losetup -d "$LOOP"
+LOOP=""
+
+echo "install-test: PASS ($ARCH install, verify)"
+
+if [ "$BOOT" = "yes" ]; then
+    sh "$ROOT_DIR/tests/installed-boot-test.sh" "$IMAGE" "$PASS" "$ARCH" \
+        "$ROOT_DIR/boot-installed-$ARCH.log"
+fi
+
+echo "install-test: ALL PASS ($ARCH, boot=$BOOT)"

@@ -1,0 +1,83 @@
+name: Installer
+
+# Phase 6: install LeonOS into a disk image with the real backend and verify
+# it. amd64 also boots the installed disk in QEMU/OVMF and unlocks the LUKS
+# volume with the passphrase on the serial console until a login prompt.
+# arm64 runs install + verification only (no boot in this phase).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "installer/**"
+      - "tests/install-test.sh"
+      - "tests/installed-boot-test.sh"
+      - ".github/workflows/installer.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "installer/**"
+      - "tests/install-test.sh"
+      - "tests/installed-boot-test.sh"
+      - ".github/workflows/installer.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  install:
+    name: install (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            boot: "yes"
+            qemu: true
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            boot: "no"
+            qemu: false
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free runner disk space (pinned)
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          tool-cache: false
+
+      - name: Install installer tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            cryptsetup-bin btrfs-progs gdisk rsync dosfstools e2fsprogs python3
+
+      - name: Install QEMU and OVMF (amd64 boot test)
+        if: matrix.qemu
+        run: |
+          sudo apt-get install -y -qq qemu-system-x86 ovmf
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm || true
+          fi
+
+      - name: Install into a disk image and verify
+        run: |
+          sudo bash tests/install-test.sh "${{ matrix.arch }}" "${{ matrix.boot }}"
+
+      - name: Upload installer logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-logs-${{ matrix.arch }}
+          path: |
+            install-test-*.log
+            boot-installed-*.log
+          if-no-files-found: warn
+          retention-days: 14
