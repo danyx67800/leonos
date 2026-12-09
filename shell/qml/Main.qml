@@ -81,80 +81,87 @@ Window {
     }
 
     // -------------------------------------------------------------- panel
+    // Height follows the content: no fixed box with dead space inside.
     Rectangle {
         id: panel
         width: 720
         anchors.horizontalCenter: parent.horizontalCenter
         y: topBar.height + theme.space12
-        height: 360
+        height: content.implicitHeight + theme.space6 * 2
         radius: theme.radius2
         color: theme.surface1
         border.width: 1
         border.color: theme.border
 
         Column {
+            id: content
             x: theme.space6
             y: theme.space6
-            spacing: theme.space1
+            width: parent.width - theme.space6 * 2
+            spacing: theme.space4
 
-            Text {
-                text: "LeonOS shell"
-                color: theme.textPrimary
-                font.family: theme.fontSans
-                font.pixelSize: theme.textDisplay
-                font.weight: Font.DemiBold
+            Column {
+                width: parent.width
+                spacing: theme.space1
+
+                Text {
+                    text: "LeonOS shell"
+                    color: theme.textPrimary
+                    font.family: theme.fontSans
+                    font.pixelSize: theme.textDisplay
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    text: "Phase 3 skeleton — tokens, fonts and layout in the real app."
+                    color: theme.textSecondary
+                    font.family: theme.fontSans
+                    font.pixelSize: theme.textBody
+                }
             }
-            Text {
-                text: "Phase 3 skeleton — tokens, fonts and layout in the real app."
-                color: theme.textSecondary
-                font.family: theme.fontSans
-                font.pixelSize: theme.textBody
-            }
-        }
 
-        Column {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: theme.space6
-            spacing: 0
+            Column {
+                width: parent.width
+                spacing: 0
 
-            Repeater {
-                model: [
-                    { title: "Privacy", detail: "1 app used the camera today — review it" },
-                    { title: "Updates", detail: "Update ready — restart when you choose" },
-                    { title: "Network", detail: "HomeNet — connected" }
-                ]
+                Repeater {
+                    model: [
+                        { title: "Privacy", detail: "1 app used the camera today — review it" },
+                        { title: "Updates", detail: "Update ready — restart when you choose" },
+                        { title: "Network", detail: "HomeNet — connected" }
+                    ]
 
-                delegate: Rectangle {
-                    required property var modelData
-                    width: parent.width
-                    height: 56
-                    color: "transparent"
-
-                    Rectangle {
-                        anchors.bottom: parent.bottom
+                    delegate: Rectangle {
+                        required property int index
+                        required property var modelData
                         width: parent.width
-                        height: 1
-                        color: theme.border
-                    }
+                        height: 56
+                        color: "transparent"
 
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
-
-                        Text {
-                            text: modelData.title
-                            color: theme.textPrimary
-                            font.family: theme.fontSans
-                            font.pixelSize: theme.textBody
-                            font.weight: Font.DemiBold
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: 1
+                            color: theme.border
+                            visible: index < 2
                         }
-                        Text {
-                            text: modelData.detail
-                            color: theme.textSecondary
-                            font.family: theme.fontSans
-                            font.pixelSize: theme.textCaption
+
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+
+                            Text {
+                                text: modelData.title
+                                color: theme.textPrimary
+                                font.family: theme.fontSans
+                                font.pixelSize: theme.textBody
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                text: modelData.detail
+                                color: theme.textSecondary
+                                font.family: theme.fontSans
+                                font.pixelSize: theme.textCaption
+                            }
                         }
                     }
                 }

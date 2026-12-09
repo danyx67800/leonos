@@ -60,13 +60,4 @@ jobs:
         run: |
           xvfb-run -a --server-args="-screen 0 1280x800x24" \
             env LIBGL_ALWAYS_SOFTWARE=1 WINIT_UNIX_BACKEND=x11 \
-            ./tests/compositor-smoke.sh "$PWD/compositor/target/release/leon-compositor"
-
-      - name: Upload compositor log on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: compositor-log-${{ matrix.arch }}
-          path: /tmp/**/compositor.log
-          if-no-files-found: ignore
-          retention-days: 14
+            sh ./tests/compositor-smoke.sh "$PWD/compositor/target/release/leon-compositor"
