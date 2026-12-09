@@ -54,23 +54,26 @@ rm -f "$MONSOCK"
 : > "$LOG"
 
 screendump() {
-    # QMP screendump via a small python client (socat/nc may be absent).
-    # $SHOT is a relative path: QEMU resolves it against its cwd; make it
-    # absolute so the file lands next to the log in the workspace.
+    # QMP screendump. $SHOT is absolute: QEMU writes it into the workspace.
     ABS_SHOT="$PWD/$SHOT"
     python3 - "$MONSOCK" "$ABS_SHOT" <<'PYEOF'
 import socket, json, sys
 sock_path, out = sys.argv[1], sys.argv[2]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-s.settimeout(10)
+s.settimeout(15)
 s.connect(sock_path)
 f = s.makefile("rw")
 print("greeting:", f.readline().strip()[:200])
 def cmd(obj):
     f.write(json.dumps(obj) + "\n"); f.flush()
-    line = f.readline()
-    print("resp:", line.strip()[:300])
-    return json.loads(line) if line else {}
+    while True:
+        line = f.readline()
+        if not line:
+            raise RuntimeError("QMP closed")
+        msg = json.loads(line)
+        if "return" in msg or "error" in msg:
+            print("resp:", json.dumps(msg)[:300])
+            return msg
 cmd({"execute": "qmp_capabilities"})
 r = cmd({"execute": "screendump", "arguments": {"filename": out}})
 print("screendump result:", r)
@@ -78,6 +81,21 @@ s.close()
 PYEOF
 }
 
+save_tree() {
+    # Record what live-build put on the ISO, for boot diagnosis.
+    # osirrox and isoinfo may exist; fall back to strings for GRUB config.
+    echo "--- ISO file list ---"
+    if command -v osirrox >/dev/null 2>&1; then
+        osirrox -indev "$ISO" -contents 2>/dev/null | head -60 || true
+    elif command -v isoinfo >/dev/null 2>&1; then
+        isoinfo -d -i "$ISO" 2>/dev/null || true
+        isoinfo -R -l -i "$ISO" 2>/dev/null | head -60 || true
+    fi
+    echo "--- GRUB config (strings, first matches) ---"
+    strings "$ISO" 2>/dev/null | grep -E 'menuentry|linux.*vmlinuz|initrd|set root|search.*label|timeout|LeonOS|boot=live' | head -30 || true
+}
+
+save_tree
 # Boot the ISO as-is: live-build GRUB entries carry boot=live plus
 # console=ttyS0 (see scripts/build-iso.sh --bootappend-live).
 # VGA console is kept (-display none still provides a VGA device for
@@ -87,7 +105,7 @@ timeout "$TIMEOUT" "$QEMU" $QEMU_FLAGS \
     -m 2048 \
     -display none \
     -serial file:"$LOG" \
-    -monitor unix:"$MONSOCK",server,nowait \
+    -qmp unix:"$MONSOCK",server,nowait \
     -cdrom "$ISO" \
     -boot order=d \
     >>"$LOG" 2>&1 &

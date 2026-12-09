@@ -45,7 +45,7 @@ jobs:
       - name: Install QEMU for boot test
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-system-arm
+          sudo apt-get install -y qemu-system-x86 qemu-system-arm xorriso
 
       - name: Enable /dev/kvm for QEMU hardware acceleration
         run: |
