@@ -7,13 +7,15 @@ privacy, installation and updates.
 **No telemetry by default.** No analytics, no remote crash reporting, no "phone-home"
 network calls unless you explicitly opt in.
 
-> Status: **Phase 3 — Compositor + shell skeleton (in progress).** Phase 1 (minimal
-> bootable Trixie ISO, verified in QEMU on amd64 and arm64) and Phase 2 (design
-> system) are closed. The Smithay compositor builds and passes a real Wayland
-> smoke test on amd64 and arm64 (`compositor.yml`); the Qt 6 / QML shell skeleton
-> renders headless screenshots on both (`shell.yml`). Window management, live
-> system data, the installer and the OTA updater come in later phases. Bare-metal
-> DRM, an interactive session and real hardware remain unverified.
+> Status: **Phase 4 — interactive shell (in progress).** Phase 1 (minimal bootable
+> Trixie ISO, verified in QEMU on amd64 and arm64), Phase 2 (design system) and
+> Phase 3 (Smithay compositor + QML shell skeleton, built and tested on both
+> architectures) are closed. Phase 4 makes the top bar, Dock and privacy panel
+> interactive — hover, keyboard focus, disabled and revoked states — and adds a
+> 100–200% UI scale, reviewed with headless screenshots on both architectures.
+> Window management, live system data, Search, Settings, the installer and the
+> OTA updater come in later phases. Bare-metal DRM, an interactive session and
+> real hardware remain unverified.
 
 ## Principles
 

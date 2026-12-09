@@ -111,6 +111,7 @@ Eseguita in CI e registrata nel report di fase. Esito binario per riga.
 
 | Fase | Implementato | Verificato | Note |
 |---|---|---|---|
+| 4 Shell interattiva | Barra superiore con menu app, Dock, pannello privacy con revoca/ripristino, stati hover/focus/disabled, scala UI 100–200% | screenshot headless in CI su amd64 e arm64 (3 temi, stati, 150%) | dati di esempio locali: nessun feed reale dai portali XDG (Fase 5); nessun nuovo servizio di rete |
 | 3 Compositor e shell | Compositor Smithay minimale, shell QML scheletro, gate contrasto e token | build + smoke Wayland su amd64 e arm64 (run `48329018569`); screenshot shell su amd64 e arm64 (run `48330298371`); nessuna porta di rete aperta dal compositor | DRM hardware, sessione interattiva e XWayland non verificati |
 | 1 Fondazioni | Documento, CI lint con gitleaks, permissions minime, ISO minima Trixie + boot test QEMU | actionlint + gitleaks + shellcheck in CI; boot test verde amd64 (KVM) e arm64 (software+AAVMF), run `48312011451`, login prompt verificato su seriale | hook sysctl presente nella ISO; verifica valori a runtime in Fase 5. Non verificato: hardware reale, Secure Boot, VM UTM locale |
 | 5 Sicurezza di default | — | — | checklist sezione 9 si attiva qui |

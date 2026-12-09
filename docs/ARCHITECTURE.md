@@ -162,6 +162,24 @@ Limite job 6h: build e boot test sono job separati collegati da artefatti.
   layer-shell, protocollo screenshot, XWayland, lock screen, multi-output,
   sessione interattiva completa (richiede la VM UTM, non ancora creata).
 
+### Stato Fase 4 (2026-12-09)
+
+- `shell/qml/` diviso in componenti: `TopBar` (nome app, menu app con voce
+  disabilitata, indicatore privacy, rete, orologio), `Dock` (tile con focus da
+  tastiera, hover, punto dell'app attiva), `PrivacyPanel` (4 app con tipo di
+  accesso, ora e interruttore revoca/ripristino), `LeonSwitch` e `BarButton`
+  (stati hover, focus, disabled). Il pannello privacy resta il componente
+  identitario: revoca e ripristino funzionano, i dati sono di esempio locali.
+- Scala UI 100–200% via `--scale`; `--scale 1.5` è la prova 150% in CI. La
+  scala moltiplica token di testo, spaziatura e raggi insieme (fattore UI), non
+  il solo testo: la scala solo-testo separata arriva con Impostazioni.
+- Nessuna nuova dipendenza: solo moduli Qt Quick già registrati, niente
+  QtQuick.Controls né QtQuick.Shapes.
+- Screenshot headless: 3 temi + 1 stato interattivo + 1 a 150%, su amd64 e arm64.
+- Non implementato e **non verificato**: Ricerca, Impostazioni, Centro di
+  controllo, notifiche, sessione Wayland interattiva, collegamento ai portali
+  XDG e al servizio `leon-privacy` (Fase 5).
+
 ## 9. Non-obiettivi
 
 - Nessun kernel/driver riscritto.

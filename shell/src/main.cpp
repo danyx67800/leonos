@@ -1,10 +1,10 @@
-// LeonOS shell — Phase 3 skeleton.
+// LeonOS shell — Phase 4.
 //
 // Loads the QML shell, registers the IBM Plex fonts from design/fonts, and
 // can render a PNG screenshot without a display (offscreen platform + Qt
-// Quick software backend). CI uses --screenshot for the design review; a
-// real session uses the Wayland platform plugin once the compositor has a
-// DRM backend.
+// Quick software backend). CI uses --screenshot (plus --theme, --scale and
+// --state) for the design review; a real session uses the Wayland platform
+// plugin once the compositor has a DRM backend.
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -44,11 +44,35 @@ int main(int argc, char *argv[])
         {QStringLiteral("f"), QStringLiteral("fonts")},
         QStringLiteral("Directory with .ttf files to register (searched recursively)."),
         QStringLiteral("dir"), qEnvironmentVariable("LEONOS_FONT_DIR"));
+    QCommandLineOption scaleOption(
+        QStringLiteral("scale"),
+        QStringLiteral("UI scale factor, 1.0 to 2.0 (1.5 = 150% text and layout)."),
+        QStringLiteral("factor"), QStringLiteral("1.0"));
+    QCommandLineOption stateOption(
+        QStringLiteral("state"),
+        QStringLiteral("Screenshot state: default or states (hover, focus, disabled, revoked)."),
+        QStringLiteral("name"), QStringLiteral("default"));
 
     parser.addOption(screenshotOption);
     parser.addOption(themeOption);
     parser.addOption(fontsOption);
+    parser.addOption(scaleOption);
+    parser.addOption(stateOption);
     parser.process(app);
+
+    bool scaleOk = false;
+    const double scale = parser.value(scaleOption).toDouble(&scaleOk);
+    if (!scaleOk || scale < 1.0 || scale > 2.0) {
+        qWarning("invalid --scale: %s (expected 1.0 to 2.0)",
+                 qPrintable(parser.value(scaleOption)));
+        return 2;
+    }
+    const QString state = parser.value(stateOption);
+    if (state != QStringLiteral("default") && state != QStringLiteral("states")) {
+        qWarning("invalid --state: %s (expected default or states)",
+                 qPrintable(state));
+        return 2;
+    }
 
     const QString fontDir = parser.value(fontsOption);
     if (!fontDir.isEmpty()) {
@@ -63,7 +87,9 @@ int main(int argc, char *argv[])
     }
 
     QQmlApplicationEngine engine;
-    const QVariantMap startup{{QStringLiteral("theme"), parser.value(themeOption)}};
+    const QVariantMap startup{{QStringLiteral("theme"), parser.value(themeOption)},
+                              {QStringLiteral("scale"), scale},
+                              {QStringLiteral("state"), state}};
     engine.rootContext()->setContextProperty(QStringLiteral("Startup"), startup);
 
     // Resource URL is fixed by RESOURCE_PREFIX in CMakeLists.txt, so it is

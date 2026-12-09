@@ -22,6 +22,11 @@ qt_add_qml_module(leon-shell
     QML_FILES
         qml/Main.qml
         qml/Theme.qml
+        qml/TopBar.qml
+        qml/BarButton.qml
+        qml/Dock.qml
+        qml/PrivacyPanel.qml
+        qml/LeonSwitch.qml
 )
 
 target_link_libraries(leon-shell PRIVATE Qt6::Quick)

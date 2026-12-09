@@ -1,8 +1,9 @@
 name: Shell
 
-# Phase 3: build the Qt 6 / QML shell and render its screenshots headless
-# (offscreen platform + Qt Quick software backend). Also checks that
-# Theme.qml still mirrors design/tokens/leonos.tokens.json.
+# Phase 4: build the Qt 6 / QML shell and render its screenshots headless
+# (offscreen platform + Qt Quick software backend): three themes, one
+# interaction-state shot (hover, focus, disabled, revoked) and one at 150%
+# UI scale. Also checks that Theme.qml mirrors design/tokens/leonos.tokens.json.
 
 on:
   push:
@@ -70,7 +71,7 @@ jobs:
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build
 
-      - name: Render screenshots (light, dark, high-contrast)
+      - name: Render screenshots (themes, states, 150%)
         run: |
           mkdir -p out
           for theme in light dark high-contrast; do
@@ -79,6 +80,14 @@ jobs:
                 --fonts "$PWD/design/fonts" \
                 --screenshot "out/shell-$theme.png"
           done
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+            ./shell/build/leon-shell --theme light --state states \
+              --fonts "$PWD/design/fonts" \
+              --screenshot "out/shell-states.png"
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+            ./shell/build/leon-shell --theme light --scale 1.5 \
+              --fonts "$PWD/design/fonts" \
+              --screenshot "out/shell-scale-150.png"
           ls -l out
 
       - name: Upload shell screenshots

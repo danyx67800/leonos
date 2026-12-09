@@ -66,7 +66,7 @@ Scala (base 4px, passo modulare 1.25):
 | `--text-title` | 17px | titoli di pagina Impostazioni |
 | `--text-display` | 26px | primo avvio, Ricerca |
 
-Scalatura del testo di sistema: supportata (multiplicatore utente 100–200%, i layout non si rompono — criterio di review in `docs/design-review.md`).
+Scalatura del testo di sistema: supportata (multiplicatore utente 100–200%, i layout non si rompono — criterio di review in `docs/design-review.md`). La shell (Fase 4) applica la scala come fattore UI: token di testo, spaziatura e raggi si moltiplicano insieme (`--scale`, default 1.0). Screenshot a 150% in CI. La scala solo-testo separata, se servirà, è una funzione di Impostazioni in una fase successiva.
 
 ## 5. Spaziatura, raggi, elevazione
 

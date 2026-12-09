@@ -2,6 +2,10 @@
 // Values mirror design/tokens/leonos.tokens.json (source of truth:
 // docs/DESIGN.md sections 3-6). scripts/check-shell-tokens.py verifies that
 // the colours below match the token file; change both together.
+//
+// Phase 4 adds a UI scale factor: every size token is the logical design
+// value multiplied by `scale`. The window stays 1440x900 and layouts reflow;
+// --scale 1.5 in CI is the 150% test in docs/design-review.md.
 
 import QtQuick
 
@@ -10,8 +14,12 @@ QtObject {
 
     // "light" | "dark" | "high-contrast"
     property string mode: (typeof Startup !== "undefined" && Startup.theme) ? Startup.theme : "light"
+    // 1.0 = 100%, 1.5 = 150% (docs/DESIGN.md section 4)
+    property real scale: (typeof Startup !== "undefined" && Startup.scale) ? Startup.scale : 1.0
     readonly property bool dark: mode === "dark"
     readonly property bool hc: mode === "high-contrast"
+
+    function px(value) { return Math.round(value * scale) }
 
     // Surfaces
     readonly property color surface0: hc ? "#000000" : (dark ? "#17181a" : "#f4f3f0")
@@ -32,27 +40,27 @@ QtObject {
     readonly property color danger: hc ? "#ffb4ac" : (dark ? "#f2b8b5" : "#b3261e")
     readonly property color warning: hc ? "#ffd28a" : (dark ? "#ffd28a" : "#8a5a00")
 
-    // Type
+    // Type (logical sizes from docs/DESIGN.md section 4)
     readonly property string fontSans: "IBM Plex Sans"
     readonly property string fontMono: "IBM Plex Mono"
-    readonly property int textCaption: 12
-    readonly property int textBody: 14
-    readonly property int textTitle: 17
-    readonly property int textDisplay: 26
+    readonly property int textCaption: px(12)
+    readonly property int textBody: px(14)
+    readonly property int textTitle: px(17)
+    readonly property int textDisplay: px(26)
 
-    // Space (4px scale only)
-    readonly property int space1: 4
-    readonly property int space2: 8
-    readonly property int space3: 12
-    readonly property int space4: 16
-    readonly property int space6: 24
-    readonly property int space8: 32
-    readonly property int space12: 48
+    // Space (4px logical scale, then multiplied by the UI scale)
+    readonly property int space1: px(4)
+    readonly property int space2: px(8)
+    readonly property int space3: px(12)
+    readonly property int space4: px(16)
+    readonly property int space6: px(24)
+    readonly property int space8: px(32)
+    readonly property int space12: px(48)
 
     // Radii (only three values)
     readonly property int radius0: 0
-    readonly property int radius1: 6
-    readonly property int radius2: 12
+    readonly property int radius1: px(6)
+    readonly property int radius2: px(12)
 
     // Motion (ms)
     readonly property int motionMicro: 150
