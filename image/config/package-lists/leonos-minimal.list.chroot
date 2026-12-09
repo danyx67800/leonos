@@ -5,7 +5,6 @@
 systemd
 systemd-sysv
 udev
-dbdbus
 dbus-daemon
 polkitd
 apt
@@ -20,7 +19,4 @@ ca-certificates
 locales
 console-setup
 keyboard-configuration
-grub-pc-bin
-grub-efi-amd64-bin
-grub-efi-arm64-bin
-shim-signed
+firmware-linux-free
