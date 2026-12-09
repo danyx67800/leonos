@@ -39,11 +39,13 @@ FONTS = [
     ROOT / "design" / "fonts" / "IBMPlexMono" / "IBMPlexMono-SemiBold.ttf",
 ]
 
+# (name, html attribute, window height). The 150% variant reflows taller,
+# so it needs a taller window or the bottom sheets are clipped.
 VARIANTS = [
-    ("light", ""),
-    ("dark", 'data-theme="dark"'),
-    ("high-contrast", 'data-theme="high-contrast"'),
-    ("light-150pct", 'data-scale="150"'),
+    ("light", "", 3200),
+    ("dark", 'data-theme="dark"', 3200),
+    ("high-contrast", 'data-theme="high-contrast"', 3200),
+    ("light-150pct", 'data-scale="150"', 5600),
 ]
 
 
@@ -113,7 +115,7 @@ def main():
         used = set(re.findall(r'href="#(icon-[a-z0-9-]+)"',
                               PROTO.read_text(encoding="utf-8")))
         print(f"icons used by prototype: {len(used)}")
-        print("render plan: " + ", ".join(name for name, _ in VARIANTS))
+        print("render plan: " + ", ".join(name for name, _, _h in VARIANTS))
         return 0
 
     chrome = shutil.which("chromium") or shutil.which("chromium-browser") or shutil.which("google-chrome")
@@ -126,12 +128,12 @@ def main():
         out = ROOT / out
     out.mkdir(parents=True, exist_ok=True)
     shots = []
-    for name, attr in VARIANTS:
+    for name, attr, height in VARIANTS:
         page = build_page(attr, out / f"prototype-{name}.html")
         shot = out / f"prototype-{name}.png"
         cmd = [
             chrome, "--headless=new", "--disable-gpu", "--no-sandbox",
-            "--hide-scrollbars", "--window-size=1440,3200",
+            "--hide-scrollbars", f"--window-size=1440,{height}",
             f"--screenshot={shot}", f"file://{page.resolve()}",
         ]
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
