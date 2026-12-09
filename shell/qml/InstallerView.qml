@@ -81,6 +81,7 @@ Item {
         Item {
             anchors.fill: parent
             anchors.margins: view.theme.px(24)
+            anchors.topMargin: view.theme.px(64)
             anchors.bottomMargin: view.theme.px(72)
             visible: view.step === 1
 
@@ -201,6 +202,7 @@ Item {
         Item {
             anchors.fill: parent
             anchors.margins: view.theme.px(24)
+            anchors.topMargin: view.theme.px(64)
             anchors.bottomMargin: view.theme.px(72)
             visible: view.step === 2
 
@@ -255,7 +257,7 @@ Item {
             Text {
                 anchors.top: accountSubtitle.bottom
                 anchors.topMargin: view.theme.px(20 + 64 * 3 + 12 * 2 + 8)
-                text: "At least 8 characters. Root login stays disabled."
+                text: "At least 8 characters."
                 color: view.theme.textSecondary
                 font.family: view.theme.fontSans
                 font.pixelSize: view.theme.textCaption
@@ -266,6 +268,7 @@ Item {
         Item {
             anchors.fill: parent
             anchors.margins: view.theme.px(24)
+            anchors.topMargin: view.theme.px(64)
             anchors.bottomMargin: view.theme.px(72)
             visible: view.step === 3
 
