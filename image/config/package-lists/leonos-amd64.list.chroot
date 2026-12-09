@@ -2,4 +2,3 @@
 grub-pc-bin
 grub-efi-amd64-bin
 shim-signed
-linux-image-amd64

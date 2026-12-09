@@ -1,3 +1,2 @@
 # arm64-only boot packages (live-build includes per-arch lists automatically)
 grub-efi-arm64-bin
-linux-image-arm64

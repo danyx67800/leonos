@@ -20,6 +20,11 @@ fi
 
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}"
 
+case "$LB_ARCH" in
+    amd64) LB_FLAVOUR=amd64 ;;
+    arm64) LB_FLAVOUR=arm64 ;;
+esac
+
 echo "Building LeonOS minimal ISO for $LB_ARCH (suite trixie)..."
 cd image
 lb clean --purge 2>/dev/null || true
@@ -37,6 +42,8 @@ lb config \
     --iso-application "LeonOS" \
     --iso-volume "LeonOS" \
     --bootloader grub \
+    --linux-flavours "$LB_FLAVOUR" \
+    --linux-packages linux-image \
     --apt-recommends false \
     --checksums sha256 \
     --memtest none
