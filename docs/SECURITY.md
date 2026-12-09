@@ -85,10 +85,11 @@ Chiavi private di firma: **mai nel repo**. Vivono solo come secret dell'Environm
 ## 7. Aggiornamenti (OTA) — sicurezza
 
 - Manifest e artefatti firmati (ed25519/minisign). Il client verifica la **firma del manifest prima** di leggerne il contenuto, poi firma e hash dell'artefatto prima di applicarlo. Verifica fallita → aggiornamento scartato e registrato (test CI con manifest a firma errata, Fase 7).
-- Anti-downgrade: mai versioni più vecchie, salvo rollback esplicito.
-- Nessun riavvio forzato: l'utente sceglie l'orario.
-- Il client non contiene token e non usa la REST API GitHub senza token: scarica il manifest da URL statico `releases/latest/download/latest-stable.json` (beta: release mobile `channel-beta` rigenerata in CI).
-- L'aggiornamento è applicato con snapshot btrfs preliminare; rollback automatico se il boot non si completa (boot counting).
+- Anti-downgrade: mai versioni più vecchie, salvo rollback esplicito (`rollback` esplicito dichiarato, non un downgrade OTA).
+- Nessun riavvio forzato: l'utente sceglie l'orario. `leon-updater` è un client CLI invocato esplicitamente; nessun timer, nessun demone in Fase 7.
+- Il client non contiene token e non usa la REST API GitHub senza token: scarica un manifest per architettura da URL statico (`leonos-latest-<arch>.json`); il manifest di un'altra architettura viene rifiutato.
+- L'aggiornamento è applicato con snapshot btrfs preliminare; rollback automatico se il boot non si completa (boot counting allo stato locale del client: oltre 3 avvi senza conferma → rollback; collegamento GRUB rimandato, gap dichiarato).
+- Estrazione sicura del payload: rifiuta membri con percorso assoluto, `..`, device/FIFO, e symlink/hardlink che puntano fuori dalla directory di staging. La directory snapshot è 0700 root: contiene copie di file di sistema.
 
 ## 8. Supply chain e CI
 
@@ -113,7 +114,7 @@ Eseguita in CI e registrata nel report di fase. Esito binario per riga.
 - [ ] LUKS2 attivo sulla partizione dati dopo installazione.
 - [ ] Nessun login root (console e SSH).
 - [ ] Nessuna connessione di rete in uscita di default a endpoint del progetto (nessuna telemetria): verifica con log firewall su boot pulito.
-- [ ] Manifest OTA a firma errata rifiutato (test Fase 7).
+- [ ] Manifest OTA a firma errata rifiutato (test Fase 7: `tests/updater-test.sh`, firma errata e downgrade rifiutati, rollback byte-identico).
 - [ ] gitleaks pulito su repo e su ogni PR.
 - [ ] ISO e manifest firmati, SHA-256 pubblicati, provenance presente.
 
@@ -127,6 +128,6 @@ Eseguita in CI e registrata nel report di fase. Esito binario per riga.
 | 3 Compositor e shell | Compositor Smithay minimale, shell QML scheletro, gate contrasto e token | build + smoke Wayland su amd64 e arm64 (run `48329018569`); screenshot shell su amd64 e arm64 (run `48330298371`); nessuna porta di rete aperta dal compositor | DRM hardware, sessione interattiva e XWayland non verificati |
 | 1 Fondazioni | Documento, CI lint con gitleaks, permissions minime, ISO minima Trixie + boot test QEMU | actionlint + gitleaks + shellcheck in CI; boot test verde amd64 (KVM) e arm64 (software+AAVMF), run `48312011451`, login prompt verificato su seriale | hook sysctl presente nella ISO; verifica valori a runtime in Fase 5. Non verificato: hardware reale, Secure Boot, VM UTM locale |
 | 5 Sicurezza di default | — | — | checklist sezione 9 si attiva qui |
-| 7 OTA | — | — | test firma manifest, rollback |
+| 7 OTA | Manifest firmato per architettura (minisign/ed25519), payload tarball con SHA-256, `leon-updater` CLI (check/update/rollback/status, snapshot btrfs, boot counting locale), `release.yml` da tag `v*` con Environment `release` | `tests/updater-test.sh` con server locale su amd64 e arm64: firma valida, firma errata rifiutata senza modifiche, downgrade rifiutato, update + snapshot, rollback byte-identico | pagina Updates non collegata al client; canale beta non pubblicato; aggancio GRUB al boot counting non fatto; nessun delta; nessun timer/demone |
 
 Ciò che richiede hardware reale (Secure Boot, TPM, driver, fluidità animazioni) resta marcato **non verificato** finché non provato su hardware reale amd64.

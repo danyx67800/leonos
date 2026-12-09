@@ -45,13 +45,47 @@ aggiornando questo documento con misure, non opinioni.
 ### Canale GitHub Releases
 
 - Manifest scaricato da URL statico, **mai** REST API senza token (60 req/h per IP si esauriscono dietro NAT condivisi):
-  - stable: `releases/latest/download/latest-stable.json`
-  - beta: release mobile con tag `channel-beta`, rigenerata dalla CI a ogni build beta
-- Manifest: versione, data, changelog, URL artefatti, dimensione, SHA-256, riferimento delta se disponibile.
-- **Firma:** ed25519 (minisign). Manifest firmato; artefatti con hash nel manifest firmato.
-  Chiave privata solo come secret dell'Environment `release`. Chiave pubblica nel sistema installato; non cambia via OTA senza procedura dedicata.
+  - stable: `releases/latest/download/leonos-latest-<arch>.json` (un manifest per architettura; il client rifiuta un manifest di un'altra arch)
+  - beta: release mobile con tag `channel-beta`, rigenerata dalla CI a ogni build beta (definito in Fase 7; pubblicazione beta non ancora nel workflow)
+- Manifest (JSON, schema 1): `version`, `channel`, `arch`, `release`, `published_at`,
+  `changelog`, `artifact` (`name`, `url`, `size`, `sha256`). L'artefatto è il payload
+  di sistema `leonos-<release>-<arch>.tar.gz`: l'albero root completo della release.
+- **Firma:** ed25519 (minisign). Il client verifica la firma del manifest **prima**
+  di leggerne il contenuto; poi verifica dimensione e SHA-256 dell'artefatto prima
+  di applicarlo. Chiave privata solo come secret dell'Environment `release`.
+  Chiave pubblica nel sistema installato; non cambia via OTA senza procedura dedicata.
 - Asset di release max **2 GB**: oltre, immagine divisa o delta.
-- Il client `leon-updater` non contiene token, non si riavvia da solo, scarica in background a bassa priorità con ripresa su interruzione.
+- Il client `leon-updater` non contiene token, non si riavvia da solo, scarica con
+  ripresa (`Range`) su server che lo supportano e con ripartenza pulita altrimenti.
+
+### leon-updater (Fase 7)
+
+`services/leon-updater/leon-updater` è un client CLI in Python 3 (solo standard
+library, più `minisign`, `btrfs`, `rsync` di sistema). Comandi: `check`, `update`,
+`rollback`, `status`, `record-boot`, `confirm-boot`. Nessun demone, nessun timer,
+nessun riavvio: l'aggiornamento parte solo su azione esplicita dell'utente.
+
+Flusso di `update`: scarica manifest + firma → verifica minisign → legge e valida
+il manifest (architettura, versione più nuova della corrente: anti-downgrade) →
+scarica l'artefatto con ripresa → verifica dimensione e SHA-256 → snapshot btrfs
+read-only del root → estrazione sicura del payload in staging (niente percorsi
+assoluti, `..`, nodi device o symlink che escono dalla staging) → sincronizzazione
+con cancellazione (`rsync --delete`) staging → root → marker `pending`.
+
+- **Snapshot:** la directory snapshot deve stare sullo **stesso filesystem btrfs**
+  del root ma **fuori** dal subvolume del root (modello Snapper: es. `/.snapshots`
+  sul filesystem btrfs, fuori da `@`). Contiene copie di file di sistema
+  (`/etc/shadow` incluso): permessi 0700, proprietà root. Se il root non è btrfs,
+  `update` rifiuta salvo `--allow-no-snapshot` esplicito (solo test/debug).
+- **Rollback:** `rollback` ripristina lo snapshot pre-update (`rsync --delete`
+  snapshot → root) e verifica che `VERSION` in `etc/leonos-release` torni quella
+  dello snapshot. Esplicito, su richiesta dell'utente.
+- **Boot counting (stato, non GRUB):** dopo un update resta un marker `pending`;
+  `record-boot` conta gli avvi; oltre 3 avvi senza `confirm-boot` scatta il
+  rollback automatico allo snapshot. Il collegamento a GRUB/boot-counted entries
+  **non** è implementato in Fase 7 (gap dichiarato): il conteggio esiste nello
+  stato del client, va agganciato al boot loader in una fase successiva.
+- **Versione corrente:** letta da `<root>/etc/leonos-release` (`VERSION="x.y.z"`).
 
 ## 4. Architetture target
 
@@ -258,7 +292,23 @@ Non fatto in Fase 6: immagine live con la UI dell'installer, rilevamento
 dischi reale, collegamento UI→backend privilegiato, Secure Boot/shim, TPM,
 installazione su hardware reale.
 
-## 11. Non-obiettivi
+## 11. OTA (Fase 7)
+
+Implementato in Fase 7: manifest firmato per architettura (schema sopra),
+`services/leon-updater` (check/update/rollback/status, snapshot btrfs, ripresa
+download), workflow `release.yml` (payload + manifest + firma minisign da tag
+`v*`, Environment `release`) e test con server locale
+`tests/updater-test.sh` su amd64 e arm64: firma valida accettata, firma errata
+rifiutata senza toccare il root, downgrade rifiutato, update applicato con
+snapshot, rollback che ripristina byte/file il root precedente.
+
+Non fatto in Fase 7: collegamento della pagina Updates nelle Impostazioni al
+client (resta il testo statico onesto di Fase 5), canale beta pubblicato,
+aggancio GRUB al boot counting, delta update, demone/timer di controllo
+periodico, aggiornamento via transazione `apt` (il payload è un albero completo
+sincronizzato, non un insieme di pacchetti Debian applicati da dpkg).
+
+## 12. Non-obiettivi
 
 - Nessun kernel/driver riscritto.
 - Nessun motore browser custom nella 1.0.

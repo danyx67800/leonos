@@ -62,7 +62,8 @@ Ogni modifica alla build passa dalla CI. Nessuna ISO costruita sul Mac.
 | `shell.yml` | push/PR su `shell/**`, `services/leon-privacy/**`, `tests/shell-screenshots.sh`, `design/tokens/**` | `Theme.qml` vs token JSON, build Qt 6, screenshot headless su amd64 e arm64: 3 temi, stati interattivi, Impostazioni (Privacy con feed live dal servizio) e scala 150% |
 | `services.yml` | push/PR su `services/leon-privacy/**`, `tests/privacy-*.sh` | build e test D-Bus del servizio privacy su amd64 e arm64 (record, revoca, retention, permessi file) |
 | `installer.yml` | push/PR su `installer/**`, `tests/install-*.sh` | installazione reale su immagine disco con debootstrap, verifica LUKS2/fstab/GRUB/utente su amd64 e arm64; avvio del disco installato su amd64 (passphrase su seriale, login prompt) |
-| `release.yml` | **solo tag protetti `v*`** | firma, manifest, provenance, pubblicazione. Environment `release` con reviewer obbligatorio; `contents: write` solo qui |
+| `services.yml` | push/PR su `services/leon-updater/**`, `tests/updater-test.sh`, il workflow stesso | test OTA con server locale (python3 http.server) su amd64 e arm64: manifest firmato accettato, firma errata e downgrade rifiutati, update con snapshot btrfs, rollback byte-identico |
+| `release.yml` | **solo tag protetti `v*`** | payload tarball + manifest per architettura firmati (minisign, chiave solo nell'Environment `release`), provenance, pubblicazione. Environment `release` con reviewer obbligatorio; `contents: write` solo qui |
 
 ### Regole di sicurezza CI (non negoziabili)
 
