@@ -63,6 +63,21 @@ done
 "$shell_bin" --theme light --state settings --scale 1.5 --fonts "$fonts" \
     --screenshot "$out/shell-settings-150.png"
 
+# Installer prototype: Disk, Account, Confirm; dark and high-contrast Confirm,
+# and Account at 150% to check density and focus.
+"$shell_bin" --theme light --state install --install-step 1 --fonts "$fonts" \
+    --screenshot "$out/shell-install-disk.png"
+"$shell_bin" --theme light --state install --install-step 2 --fonts "$fonts" \
+    --screenshot "$out/shell-install-account.png"
+"$shell_bin" --theme light --state install --install-step 3 --fonts "$fonts" \
+    --screenshot "$out/shell-install-confirm.png"
+"$shell_bin" --theme dark --state install --install-step 3 --fonts "$fonts" \
+    --screenshot "$out/shell-install-confirm-dark.png"
+"$shell_bin" --theme high-contrast --state install --install-step 3 --fonts "$fonts" \
+    --screenshot "$out/shell-install-confirm-hc.png"
+"$shell_bin" --theme light --state install --install-step 2 --scale 1.5 --fonts "$fonts" \
+    --screenshot "$out/shell-install-account-150.png"
+
 # Fails if the shell cannot read the live feed over D-Bus.
 "$shell_bin" --check-privacy
 

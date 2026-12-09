@@ -32,6 +32,9 @@ qt_add_qml_module(leon-shell
         qml/SettingsView.qml
         qml/SidebarItem.qml
         qml/LeonSwitch.qml
+        qml/InstallerView.qml
+        qml/PrimaryButton.qml
+        qml/FormField.qml
 )
 
 target_link_libraries(leon-shell PRIVATE Qt6::Quick Qt6::DBus)

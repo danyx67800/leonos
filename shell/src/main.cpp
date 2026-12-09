@@ -1,11 +1,13 @@
-// LeonOS shell — Phase 5.
+// LeonOS shell — Phase 6.
 //
 // Loads the QML shell, registers the IBM Plex fonts from design/fonts, and
 // can render a PNG screenshot without a display (offscreen platform + Qt
 // Quick software backend). The privacy panel and Settings read the local
-// leon-privacy service over the session bus. CI uses --screenshot (plus
-// --theme, --scale and --state) for the design review; a real session uses
-// the Wayland platform plugin once the compositor has a DRM backend.
+// leon-privacy service over the session bus; --state install renders the
+// installer prototype (Disk/Account/Confirm). CI uses --screenshot (plus
+// --theme, --scale, --state and --install-step) for the design review; a
+// real session uses the Wayland platform plugin once the compositor has a
+// DRM backend.
 
 #include "privacyclient.h"
 
@@ -53,8 +55,12 @@ int main(int argc, char *argv[])
         QStringLiteral("factor"), QStringLiteral("1.0"));
     QCommandLineOption stateOption(
         QStringLiteral("state"),
-        QStringLiteral("Screenshot state: default, states (hover/focus/revoked) or settings (Privacy page)."),
+        QStringLiteral("Screenshot state: default, states, settings or install."),
         QStringLiteral("name"), QStringLiteral("default"));
+    QCommandLineOption installStepOption(
+        QStringLiteral("install-step"),
+        QStringLiteral("Installer screen for --state install: 1 disk, 2 account, 3 confirm."),
+        QStringLiteral("number"), QStringLiteral("1"));
     QCommandLineOption checkPrivacyOption(
         QStringLiteral("check-privacy"),
         QStringLiteral("Print the privacy service state and exit; code 0 needs live data."));
@@ -64,6 +70,7 @@ int main(int argc, char *argv[])
     parser.addOption(fontsOption);
     parser.addOption(scaleOption);
     parser.addOption(stateOption);
+    parser.addOption(installStepOption);
     parser.addOption(checkPrivacyOption);
     parser.process(app);
 
@@ -76,9 +83,17 @@ int main(int argc, char *argv[])
     }
     const QString state = parser.value(stateOption);
     if (state != QStringLiteral("default") && state != QStringLiteral("states")
-        && state != QStringLiteral("settings")) {
-        qWarning("invalid --state: %s (expected default, states or settings)",
+        && state != QStringLiteral("settings")
+        && state != QStringLiteral("install")) {
+        qWarning("invalid --state: %s (expected default, states, settings or install)",
                  qPrintable(state));
+        return 2;
+    }
+    bool stepOk = false;
+    const int installStep = parser.value(installStepOption).toInt(&stepOk);
+    if (!stepOk || installStep < 1 || installStep > 3) {
+        qWarning("invalid --install-step: %s (expected 1, 2 or 3)",
+                 qPrintable(parser.value(installStepOption)));
         return 2;
     }
 
@@ -101,6 +116,7 @@ int main(int argc, char *argv[])
         {QStringLiteral("theme"), parser.value(themeOption)},
         {QStringLiteral("scale"), scale},
         {QStringLiteral("state"), state},
+        {QStringLiteral("installStep"), installStep},
         // Headless capture has no pointer: the shell turns pointer hover off
         // so screenshots show only real states, or explicit preview states.
         {QStringLiteral("headless"),

@@ -1,10 +1,11 @@
 name: Shell
 
-# Phase 5: build the Qt 6 / QML shell and render its screenshots headless
+# Phase 6: build the Qt 6 / QML shell and render its screenshots headless
 # (offscreen platform + Qt Quick software backend) with a live privacy feed
 # from services/leon-privacy: three themes, one interaction-state shot, the
-# Settings window (Privacy page) and 150% UI scale. Also checks that Theme.qml
-# mirrors design/tokens/leonos.tokens.json.
+# Settings window (Privacy page), 150% UI scale, and the installer prototype
+# (Disk / Account / Confirm, dark, high-contrast, 150%). Also checks that
+# Theme.qml mirrors design/tokens/leonos.tokens.json.
 
 on:
   push:

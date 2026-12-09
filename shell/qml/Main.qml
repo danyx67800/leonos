@@ -1,10 +1,11 @@
-// LeonOS shell — Phase 5.
+// LeonOS shell — Phase 6.
 //
 // Real: the Qt 6 / QML shell with design tokens and IBM Plex, an interactive
 // top bar and Dock, a privacy panel fed by the leon-privacy session service,
-// and a Settings window (Privacy / Updates / About) that reads the same feed
-// over D-Bus. Hover, keyboard focus and disabled states are implemented.
-// Not yet: window management, network/battery data, Search, portals.
+// a Settings window (Privacy / Updates / About), and the installer prototype
+// (Disk / Account / Confirm). Hover, keyboard focus and disabled states are
+// implemented. Not yet: window management, network/battery data, Search,
+// portals, and the live installer wiring to the backend.
 
 import QtQuick
 import LeonOSShell
@@ -15,13 +16,15 @@ Window {
     width: 1440
     height: 900
     color: theme.surface0
-    title: "LeonOS shell — Phase 5"
+    title: "LeonOS shell — Phase 6"
 
     Theme { id: theme }
 
-    // CI review states: menu open/forced states, or Settings on Privacy.
+    // CI review states: menu open/forced states, Settings, installer.
     readonly property bool demoStates: (typeof Startup !== "undefined" && Startup.state === "states")
     readonly property bool demoSettings: (typeof Startup !== "undefined" && Startup.state === "settings")
+    readonly property bool demoInstall: (typeof Startup !== "undefined" && Startup.state === "install")
+    readonly property int installStep: (typeof Startup !== "undefined" && Startup.installStep) ? Startup.installStep : 1
     property string currentApp: "Files"
     property bool settingsOpen: false
 
@@ -36,6 +39,8 @@ Window {
         focus: true
 
         Keys.onEscapePressed: {
+            if (root.demoInstall)
+                return;
             if (topBar.menuOpen)
                 topBar.menuOpen = false;
             else if (root.settingsOpen)
@@ -51,6 +56,7 @@ Window {
             anchors.left: parent.left
             anchors.right: parent.right
             height: theme.px(28)
+            visible: !root.demoInstall
             appName: root.currentApp
             previewStates: root.demoStates
             onPrivacyClicked: {
@@ -87,12 +93,27 @@ Window {
             onCloseRequested: root.closeSettings()
         }
 
+        InstallerView {
+            id: installer
+            anchors.fill: parent
+            visible: root.demoInstall
+            theme: theme
+            initialStep: root.installStep
+            previewStates: root.demoInstall
+            onQuitRequested: Qt.quit()
+            onInstallRequested: {
+                // The backend is real and tested in CI; the privileged wiring
+                // arrives with the live image (declared Phase 6 gap).
+            }
+        }
+
         Dock {
             id: dock
             theme: theme
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: theme.px(16)
+            visible: !root.demoInstall
             activeIndex: 0
             previewHoverIndex: root.demoStates ? 1 : -1
             onActivated: (index, name) => {
@@ -109,6 +130,10 @@ Window {
     }
 
     Component.onCompleted: {
+        if (demoInstall) {
+            privacyPanel.open = false;
+            topBar.menuOpen = false;
+        }
         if (demoSettings) {
             root.currentApp = "Settings";
             dock.activeIndex = 5;
