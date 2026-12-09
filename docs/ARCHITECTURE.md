@@ -308,7 +308,38 @@ aggancio GRUB al boot counting, delta update, demone/timer di controllo
 periodico, aggiornamento via transazione `apt` (il payload è un albero completo
 sincronizzato, non un insieme di pacchetti Debian applicati da dpkg).
 
-## 12. Non-obiettivi
+## 12. Rifinitura e QA finale (Fase 8)
+
+La Fase 8 non aggiunge funzioni. Chiude tre cose, con prove:
+
+1. **Revisione finale del design**: una nuova serie di screenshot (shell +
+   installer, chiaro/scuro/contrasto elevato/150%) giudicata contro i criteri
+   in `docs/design-review.md`, con esito binario per criterio. Vecchie serie
+   non valgono come revisione finale.
+2. **Test di integrazione**: `tests/integration-test.sh` esegue in un unico
+   flusso locale (container privilegiato, stessa forma della CI): lint
+   statico su repo → installazione su immagine disco → verifica hardening
+   (sysctl, root bloccato, LUKS2) → boot del disco installato (amd64) →
+   privacy service su session bus privato → OTA con server locale (firma
+   valida/manomessa/downgrade/rollback) → controllo porte in ascolto.
+   Il report registra esito e run ID per ogni paso.
+3. **Report QA**: `docs/qa-report.md` con, per ogni riga della checklist in
+   `docs/SECURITY.md` sezione 9: esito `PASS`, `FAIL` o `NOT VERIFIED`,
+   prova (comando/run ID) e limite dichiarato. Una riga senza prova non può
+   essere `PASS`.
+
+Regole QA:
+
+- Ogni funzione resta verificata su amd64 e arm64 dove il test lo consente;
+  dove no (boot arm64, hardware reale), il report dice `NOT VERIFIED`.
+- `lynis` è uno strumento di audit esterno: in Fase 8 si esegue dove
+  disponibile e si riporta il punteggio reale; la soglia resta da fissare
+  solo con misura, mai a sensazione (vedi `docs/SECURITY.md` sezione 9).
+- Firewall/AppArmor/sshd sono misure del sistema installato: se la ISO minima
+  o il disco di test non li includono, il report li marca `NOT VERIFIED`
+  con il motivo, non li inventa.
+
+## 13. Non-obiettivi
 
 - Nessun kernel/driver riscritto.
 - Nessun motore browser custom nella 1.0.

@@ -104,19 +104,21 @@ Chiavi private di firma: **mai nel repo**. Vivono solo come secret dell'Environm
 
 ## 9. Checklist verificabile (gate per ogni release)
 
-Eseguita in CI e registrata nel report di fase. Esito binario per riga.
+Eseguita in CI e registrata nel report QA (`docs/qa-report.md`, Fase 8).
+Esito per riga: `PASS` (con prova), `FAIL` (con prova) oppure
+`NOT VERIFIED` (con motivo). Una riga senza prova non è mai `PASS`.
 
-- [ ] `lynis audit system` supera la soglia definita in Fase 5 (target da fissare con misura reale, non a sensazione).
-- [ ] Porta 22 in ingresso bloccata di default (nftables).
-- [ ] Nessuna porta in ascolto oltre la lista approvata (`ss -tlnp` vs atteso).
-- [ ] sysctl di hardening ai valori attesi.
-- [ ] AppArmor enforce per i servizi LeonOS.
+- [ ] `lynis audit system` misurato e riportato con punteggio reale; soglia da fissare solo con misura (in Fase 8: audit eseguito su disco installato in CI; se `lynis` è assente lo script registra `LYNIS_MISSING`).
+- [ ] Porta 22 in ingresso bloccata di default (nftables). In Fase 8: verificabile solo su un sistema con nftables attivo e servizio in ascolto; sul disco di test senza firewall la riga resta `NOT VERIFIED`.
+- [ ] Nessuna porta in ascolto oltre la lista approvata (`ss -tlnp` vs atteso in ARCHITECTURE sezione 6). In Fase 8: controllo su disco installato prima dello shutdown del container di test.
+- [ ] sysctl di hardening ai valori attesi (`kernel.kptr_restrict`, `dmesg_restrict`, `unprivileged_bpf_disabled`, `yama.ptrace_scope` in `/etc/sysctl.d/90-leonos-hardening.conf` e attivi a runtime nel test di boot).
+- [ ] AppArmor enforce per i servizi LeonOS. In Fase 8: profili LeonOS non spediti nella ISO minima → `NOT VERIFIED` finché i profili esistono davvero.
 - [ ] LUKS2 attivo sulla partizione dati dopo installazione.
-- [ ] Nessun login root (console e SSH).
-- [ ] Nessuna connessione di rete in uscita di default a endpoint del progetto (nessuna telemetria): verifica con log firewall su boot pulito.
+- [ ] Nessun login root (console e SSH): root bloccato nel disco installato; SSH non abilitato (nessun servizio sshd).
+- [ ] Nessuna connessione di rete in uscita di default a endpoint del progetto (nessuna telemetria): verifica con log firewall su boot pulito. In Fase 8: senza firewall la riga resta `NOT VERIFIED`; il codice dei servizi non contiene endpoint di progetto (verifica statico con grep nei sorgenti).
 - [ ] Manifest OTA a firma errata rifiutato (test Fase 7: `tests/updater-test.sh`, firma errata e downgrade rifiutati, rollback byte-identico).
 - [ ] gitleaks pulito su repo e su ogni PR.
-- [ ] ISO e manifest firmati, SHA-256 pubblicati, provenance presente.
+- [ ] ISO e manifest firmati, SHA-256 pubblicati, provenance presente. In Fase 8: verificabile solo dopo un tag `v*` reale con chiave di produzione; senza tag resta `NOT VERIFIED`.
 
 ## 10. Stato per fase
 
@@ -129,5 +131,6 @@ Eseguita in CI e registrata nel report di fase. Esito binario per riga.
 | 1 Fondazioni | Documento, CI lint con gitleaks, permissions minime, ISO minima Trixie + boot test QEMU | actionlint + gitleaks + shellcheck in CI; boot test verde amd64 (KVM) e arm64 (software+AAVMF), run `48312011451`, login prompt verificato su seriale | hook sysctl presente nella ISO; verifica valori a runtime in Fase 5. Non verificato: hardware reale, Secure Boot, VM UTM locale |
 | 5 Sicurezza di default | — | — | checklist sezione 9 si attiva qui |
 | 7 OTA | Manifest firmato per architettura (minisign/ed25519), payload tarball con SHA-256, `leon-updater` CLI (check/update/rollback/status, snapshot btrfs, boot counting locale), `release.yml` da tag `v*` con Environment `release` | `tests/updater-test.sh` con server locale su amd64 e arm64: firma valida, firma errata rifiutata senza modifiche, downgrade rifiutato, update + snapshot, rollback byte-identico | pagina Updates non collegata al client; canale beta non pubblicato; aggancio GRUB al boot counting non fatto; nessun delta; nessun timer/demone |
+| 8 Rifinitura e QA | Revisione finale design (nuova serie screenshot + esito per criterio), `tests/integration-test.sh`, report QA `docs/qa-report.md` | run CI lint/design/shell/compositor/services/installer/updater/build con run ID registrati nel report; integrazione locale in container privilegiato | hardware reale, Secure Boot/TPM, sessione Wayland interattiva, release firmata reale: `NOT VERIFIED` con motivo |
 
 Ciò che richiede hardware reale (Secure Boot, TPM, driver, fluidità animazioni) resta marcato **non verificato** finché non provato su hardware reale amd64.
