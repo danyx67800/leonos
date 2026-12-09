@@ -88,10 +88,13 @@ timeout 30 udevadm settle || true
 # [-e] alone passes for a dangling symlink, and cryptsetup then fails
 # with "does not exist or access denied" (integration run 48420418571).
 # If udev never creates them, create the nodes from /proc/partitions.
+node_ready() {
+    [ -r "${LOOP}p$1" ] && [ -w "${LOOP}p$1" ]
+}
 for _try in $(seq 1 30); do
     ok=1
     for index in 1 2 3; do
-        [ -r "${LOOP}p${index}" ] && [ -w "${LOOP}p${index}" ] || ok=0
+        if ! node_ready "$index"; then ok=0; fi
     done
     [ "$ok" -eq 1 ] && break
     if [ "$_try" -eq 15 ]; then
@@ -108,8 +111,9 @@ for _try in $(seq 1 30); do
     sleep 1
 done
 for index in 1 2 3; do
-    [ -r "${LOOP}p${index}" ] && [ -w "${LOOP}p${index}" ] \
-        || fail "missing partition p${index}"
+    if ! node_ready "$index"; then
+        fail "missing partition p${index}"
+    fi
 done
 
 timeout 60 cryptsetup isLuks "${LOOP}p3" || fail "p3 is not a LUKS volume"

@@ -86,8 +86,15 @@ else
 fi
 
 # --- 2. installer + verify (+ boot on amd64) --------------------------------
-run_step "installer install+verify (+boot=$BOOT)" bash \
-    "$ROOT_DIR/tests/install-test.sh" "$ARCH" "$BOOT"
+# In CI this step runs on the runner host before the container (see
+# integration.yml): inside the CI docker container the loop partition
+# nodes pass shell tests but cryptsetup rejects them (run 48421327945).
+if [ "${LEON_SKIP_INSTALL:-}" = "1" ]; then
+    skip "installer step runs on the CI host before this container"
+else
+    run_step "installer install+verify (+boot=$BOOT)" bash \
+        "$ROOT_DIR/tests/install-test.sh" "$ARCH" "$BOOT"
+fi
 
 # --- 3. hardening on the installed disk --------------------------------------
 # install-test.sh cleans its temp disk on exit; verify the hardening file
