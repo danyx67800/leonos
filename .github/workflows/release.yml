@@ -37,17 +37,12 @@ jobs:
         with:
           tool-cache: false
 
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y live-build debootstrap debian-archive-keyring
-
       - name: Build ISO
         run: |
           chmod +x scripts/build-iso.sh
           SDE=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH="$SDE"
-                              sudo ./scripts/build-iso.sh "${{ matrix.arch }}"
+          docker run --rm --privileged -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" -v "$PWD:/work" -w /work debian:trixie bash -euc 'apt-get update && apt-get install -y live-build debootstrap debian-archive-keyring && ./scripts/build-iso.sh "${{ matrix.arch }}"'
 
       # Signing (minisign, ed25519) is activated in Phase 7 once the release
       # Environment secret exists. Until then this workflow must not publish

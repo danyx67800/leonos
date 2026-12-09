@@ -42,10 +42,10 @@ jobs:
         with:
           tool-cache: false
 
-      - name: Install build and QEMU tools
+      - name: Install QEMU for boot test
         run: |
           sudo apt-get update
-          sudo apt-get install -y live-build debootstrap debian-archive-keyring qemu-system-x86 qemu-system-arm
+          sudo apt-get install -y qemu-system-x86 qemu-system-arm
 
       - name: Enable /dev/kvm for QEMU hardware acceleration
         run: |
@@ -68,7 +68,7 @@ jobs:
             SDE=$(git log -1 --format=%ct)
             export SOURCE_DATE_EPOCH="$SDE"
           fi
-          sudo ./scripts/build-iso.sh "${{ matrix.arch }}"
+          docker run --rm --privileged -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" -v "$PWD:/work" -w /work debian:trixie bash -euc 'apt-get update && apt-get install -y live-build debootstrap debian-archive-keyring && chmod +x scripts/build-iso.sh && ./scripts/build-iso.sh "${{ matrix.arch }}"'
 
       - name: Boot test in QEMU (verifies login prompt on serial console)
         run: |
