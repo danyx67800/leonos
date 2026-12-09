@@ -307,3 +307,40 @@ Known limits, honestly stated:
 
 Status: Phase 7 OTA criteria PASS with the gaps above. Next: Phase 8
 (polish and QA).
+
+### Phase 8 — final design review (2026-12-09)
+
+Final review of the shipped headless surfaces, from run `48416038109`
+(amd64 + arm64, same shots): `shell-light.png`, `shell-dark.png`,
+`shell-high-contrast.png`, `shell-states.png`, `shell-scale-150.png`,
+`shell-settings.png`, `shell-settings-150.png`, `shell-install-disk.png`,
+`shell-install-account.png`, `shell-install-confirm*.png` (light, dark,
+high-contrast), plus the contrast gate run `48416044000`.
+
+Judged as images (light, dark, high-contrast, states, 150%, installer):
+
+- Visual hierarchy: PASS — one focal title per surface; the installer
+  Confirm keeps steps secondary and the erase warning in warning colour.
+- Alignment: PASS — 4px grid holds in every theme and at 150%.
+- Density: PASS — calm; no decorative clutter; the installer form stays
+  one column with one primary action.
+- Radius coherence: PASS — only 0/6/12px (switch/dot functional shapes
+  excepted, as recorded since Phase 3).
+- Contrast: PASS — `Theme.qml` still matches the token file; the Phase 2
+  WCAG AA gate is measured, not guessed (57/57 pairs).
+- States: PASS — hover, focus ring, disabled and revoked remain distinct
+  in `shell-states.png`; installer dark/high-contrast shots keep the
+  primary action readable.
+- Text at 150%: PASS — shell and installer layouts reflow with no clipping
+  (`shell-scale-150.png`, `shell-install-account-150.png`).
+
+Known limits, honestly stated (see `docs/qa-report.md`):
+
+- Headless software rendering only. Real keyboard input, DRM/KMS and the
+  interactive Wayland session are NOT VERIFIED (no UTM VM yet).
+- The installer UI is still a prototype not wired to the backend; the
+  Settings Updates page is not wired to `leon-updater`.
+- Motion smoothness is not judged in CI.
+
+Status: Phase 8 final review PASS for the headless surfaces, with the
+limits above. Phases 1–8 are closed; see `docs/qa-report.md`.

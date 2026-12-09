@@ -7,21 +7,21 @@ privacy, installation and updates.
 **No telemetry by default.** No analytics, no remote crash reporting, no "phone-home"
 network calls unless you explicitly opt in.
 
-> Status: **Phase 7 — signed OTA updater (verified 2026-12-09, updater run
-> `48412110786`, lint run `48412110808`).** Phases 1–6 are closed: minimal
-> bootable Trixie ISO, design system, Smithay compositor + QML shell,
-> interactive bar, Dock and privacy panel, privacy service + Settings, installer
-> backend + UI prototype. Phase 7 adds `services/leon-updater`: a signed
-> per-architecture manifest (minisign/ed25519, verified before it is read),
-> payload download with resume and SHA-256 check, btrfs pre-update snapshot,
-> explicit rollback, local boot counting, and a release workflow that builds
-> and signs payloads from `v*` tags — tested with a local HTTP server on amd64
-> and arm64. The Settings Updates page is not wired to the client yet, the
-> beta channel is not published, GRUB boot counting is not hooked up, and a
-> release tag has not been cut (no production signing key yet). The live ISO
-> with the installer UI, real disk detection, Secure Boot and TPM are not done
-> yet. Bare-metal DRM, an interactive session and real hardware remain unverified.
-> Next: Phase 8 (polish and QA).
+> Status: **Phases 1–8 closed (verified 2026-12-09).** Phase 8 adds the final
+> design review, the end-to-end integration QA (`tests/integration-test.sh`,
+> run `48422337851` success on amd64 + arm64) and the QA report
+> (`docs/qa-report.md`): every security-checklist row is `PASS`, `FAIL` or
+> `NOT VERIFIED` with proof. Phases 1–7 delivered the minimal bootable Trixie
+> ISO, the design system, the Smithay compositor + QML shell, the interactive
+> bar/Dock/privacy panel, the privacy service + Settings, the installer
+> backend + UI prototype, and the signed OTA updater (`leon-updater`,
+> run `48412110786`). Still open, honestly: the Settings Updates page is not
+> wired to the client, the beta channel and GRUB boot-counting hook are not
+> done, no release tag has been cut (no production signing key yet), and
+> firewall rules, AppArmor profiles, the `lynis` threshold, real hardware,
+> Secure Boot/TPM and the interactive Wayland session remain `NOT VERIFIED`.
+> Next: owner's choice — cut the first `v*` release tag, wire the Updates
+> page, or build the UTM VM for a real interactive session.
 
 ## Principles
 
