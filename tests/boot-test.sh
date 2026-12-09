@@ -12,7 +12,7 @@ QEMU_FLAGS=""
 ACCEL=""
 
 check_kvm() {
-    [ -w /dev/kvm ] && [ -r /dev/kvm ]
+    [ -r /dev/kvm ] && [ -w /dev/kvm ]
 }
 
 if check_kvm; then
@@ -37,7 +37,7 @@ case "$ARCH" in
         ;;
     arm64|aarch64)
         QEMU=qemu-system-aarch64
-        QEMU_FLAGS="-machine virt -cpu cortex-a72"
+        QEMU_FLAGS="-machine virt"
         ;;
     *) echo "unknown arch $ARCH" >&2; exit 2 ;;
 esac
@@ -45,19 +45,22 @@ esac
 # Monitor socket for QMP (later phases use screendump via QMP, Phase 6).
 MONSOCK="/tmp/leonos-qmp-${ARCH}.sock"
 rm -f "$MONSOCK"
+: > "$LOG"
 
-# Serial console to log file; kernel cmdline appends console=ttyS0.
-# Use timeout so a hung boot fails instead of blocking CI forever.
+# Boot the ISO as-is: live-build GRUB entries already carry the kernel
+# command line (boot=live). There is no -kernel/-append pair to override
+# for CD boot, and QEMU rejects -append alone. Serial output goes to $LOG;
+# QEMU's own stderr is appended to the same log so failures stay visible.
+# -display none + -serial file: avoids -nographic muxing the monitor.
 # shellcheck disable=SC2086 # QEMU_FLAGS is a fixed, controlled word list
 timeout "$TIMEOUT" "$QEMU" $QEMU_FLAGS \
     -m 2048 \
-    -nographic \
+    -display none \
     -serial file:"$LOG" \
     -monitor unix:"$MONSOCK",server,nowait \
     -cdrom "$ISO" \
     -boot order=d \
-    -append "console=ttyS0 quiet" \
-    >/dev/null 2>&1 &
+    >>"$LOG" 2>&1 &
 QPID=$!
 
 # Wait for login prompt on serial console. Poll the log.
@@ -65,7 +68,7 @@ DEADLINE=$(( $(date +%s) + TIMEOUT ))
 FOUND=0
 LOGIN_RE="(LeonOS|Debian GNU/Linux|login:)"
 while [ "$(date +%s)" -lt "$DEADLINE" ]; do
-    if [ -f "$LOG" ] && grep -Eq "$LOGIN_RE" "$LOG" 2>/dev/null; then
+    if grep -Eq "$LOGIN_RE" "$LOG" 2>/dev/null; then
         FOUND=1; break
     fi
     if ! kill -0 "$QPID" 2>/dev/null; then
@@ -84,7 +87,7 @@ wait "$QPID" 2>/dev/null || true
 rm -f "$MONSOCK"
 
 echo "--- serial console (tail) ---"
-tail -n 30 "$LOG" 2>/dev/null || echo "(no log)"
+tail -n 60 "$LOG" 2>/dev/null || echo "(no log)"
 
 if [ "$FOUND" -eq 1 ]; then
     echo "BOOT OK: login prompt seen for $ARCH (accel: $ACCEL)"
