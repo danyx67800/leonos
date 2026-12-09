@@ -2,6 +2,8 @@
 # prompt on amd64 and arm64. No desktop, no installer yet (Phase 3 / Phase 6).
 # Keep this list closed: every added package needs a line in
 # docs/ARCHITECTURE.md section 7 (licence, maintenance, size, reason).
+# Arch-specific packages use live-build conditionals (all lists are included
+# on every build, so per-arch files do not work).
 systemd
 systemd-sysv
 udev
@@ -20,3 +22,11 @@ locales
 console-setup
 keyboard-configuration
 firmware-linux-free
+#if ARCHITECTURES amd64
+grub-pc-bin
+grub-efi-amd64-bin
+shim-signed
+#endif
+#if ARCHITECTURES arm64
+grub-efi-arm64-bin
+#endif
