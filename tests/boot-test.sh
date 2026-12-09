@@ -55,19 +55,25 @@ rm -f "$MONSOCK"
 
 screendump() {
     # QMP screendump via a small python client (socat/nc may be absent).
-    python3 - "$MONSOCK" "$SHOT" <<'PYEOF' 2>/dev/null || true
+    # $SHOT is a relative path: QEMU resolves it against its cwd; make it
+    # absolute so the file lands next to the log in the workspace.
+    ABS_SHOT="$PWD/$SHOT"
+    python3 - "$MONSOCK" "$ABS_SHOT" <<'PYEOF'
 import socket, json, sys
 sock_path, out = sys.argv[1], sys.argv[2]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.settimeout(10)
 s.connect(sock_path)
 f = s.makefile("rw")
-f.readline()  # greeting
+print("greeting:", f.readline().strip()[:200])
 def cmd(obj):
     f.write(json.dumps(obj) + "\n"); f.flush()
-    return json.loads(f.readline())
+    line = f.readline()
+    print("resp:", line.strip()[:300])
+    return json.loads(line) if line else {}
 cmd({"execute": "qmp_capabilities"})
-cmd({"execute": "screendump", "arguments": {"filename": out}})
+r = cmd({"execute": "screendump", "arguments": {"filename": out}})
+print("screendump result:", r)
 s.close()
 PYEOF
 }
@@ -90,6 +96,7 @@ QPID=$!
 DEADLINE=$(( $(date +%s) + TIMEOUT ))
 FOUND=0
 LOGIN_RE="(LeonOS|Debian GNU/Linux|login:)"
+SHOT_DONE=0
 while [ "$(date +%s)" -lt "$DEADLINE" ]; do
     if grep -Eq "$LOGIN_RE" "$LOG" 2>/dev/null; then
         FOUND=1; break
@@ -98,13 +105,17 @@ while [ "$(date +%s)" -lt "$DEADLINE" ]; do
         break
     fi
     sleep 5
-    # Periodic progress markers (also keeps CI logs alive).
-    echo "boot-test: still booting $ARCH ... $((DEADLINE - $(date +%s)))s left, serial $(wc -c < "$LOG") bytes"
+    NOW=$(date +%s)
+    LEFT=$((DEADLINE - NOW))
+    echo "boot-test: still booting $ARCH ... ${LEFT}s left, serial $(wc -c < "$LOG") bytes"
+    # Mid-boot screenshot after ~25% of the budget: shows GRUB menu state.
+    if [ "$SHOT_DONE" -eq 0 ] && [ "$LEFT" -lt $((TIMEOUT * 3 / 4)) ]; then
+        SHOT_DONE=1
+        echo "boot-test: mid-boot screenshot"
+        screendump || echo "mid-boot screendump failed"
+        ls -l "$SHOT" 2>/dev/null || true
+    fi
 done
-
-# Capture the screen before stopping QEMU (shows GRUB menu / login state).
-screendump || true
-ls -l "$SHOT" 2>/dev/null || echo "no screenshot produced"
 
 if kill -0 "$QPID" 2>/dev/null; then
     kill "$QPID" 2>/dev/null || true
@@ -113,6 +124,12 @@ if kill -0 "$QPID" 2>/dev/null; then
 fi
 wait "$QPID" 2>/dev/null || true
 rm -f "$MONSOCK"
+
+if [ -f "$SHOT" ]; then
+    ls -l "$SHOT"
+else
+    echo "no screenshot produced"
+fi
 
 echo "--- serial console (tail) ---"
 tail -n 60 "$LOG" 2>/dev/null || echo "(no log)"
