@@ -42,6 +42,7 @@ lb config \
     --iso-application "LeonOS" \
     --iso-volume "LeonOS" \
     --bootloader grub \
+    --initsystem systemd \
     --initramfs live-boot \
     --linux-flavours "$LB_FLAVOUR" \
     --linux-packages linux-image \
