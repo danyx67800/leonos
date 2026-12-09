@@ -90,6 +90,7 @@ json_of | check 'import json,sys; a=json.load(sys.stdin)["accesses"]; assert a[0
 
 # 7. Events are returned newest first even when recorded out of order.
 call Restore Files files >/dev/null
+call ClearHistory >/dev/null
 call Record Files files "uint64 $((now - 120))" >/dev/null
 call Record Camera camera "uint64 $((now - 60))" >/dev/null
 json_of | check 'import json,sys; a=json.load(sys.stdin)["accesses"]; assert a[0]["app"]=="Camera" and a[1]["app"]=="Files", a'
