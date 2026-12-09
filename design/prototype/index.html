@@ -32,6 +32,7 @@
 
   * { box-sizing: border-box; }
   html { font-size: var(--text-body); }
+  html[data-scale="150"] body { font-size: var(--text-body); }
   body {
     margin: 0;
     font-family: var(--font-sans);
@@ -241,10 +242,22 @@
   .warning-text { color: var(--color-warning); }
   .accent-text { color: var(--color-accent); }
 
-  /* Text scale variant (?scale=150): root font-size multiplier from the
-     screenshot script (it sets html[data-scale] font-size via a query
-     param handled at render time; here we support it natively). */
-  html[data-scale="150"] { font-size: calc(var(--text-body) * 1.5); }
+  /* Text scale variant (?scale=150): every --text-* token scales by 1.5
+     and spacing follows (space tokens scale too), so the layout at 150%
+     shows real reflow, not just bigger headings. */
+  html[data-scale="150"] {
+    --text-caption: 18px;
+    --text-body: 21px;
+    --text-title: 25.5px;
+    --text-display: 39px;
+    --space-1: 6px;
+    --space-2: 12px;
+    --space-3: 18px;
+    --space-4: 24px;
+    --space-6: 36px;
+    --space-8: 48px;
+    --space-12: 72px;
+  }
   html[data-scale="150"] .sheet { max-width: 1180px; }
 </style>
 </head>
