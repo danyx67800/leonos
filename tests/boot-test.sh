@@ -58,7 +58,8 @@ esac
 
 # Monitor socket for QMP. Screenshot at the end shows where boot stopped.
 MONSOCK="/tmp/leonos-qmp-${ARCH}.sock"
-rm -f "$MONSOCK"
+SERIAL_SOCK="/tmp/leonos-serial-${ARCH}.sock"
+rm -f "$MONSOCK" "$SERIAL_SOCK"
 : > "$LOG"
 
 screendump() {
@@ -91,12 +92,14 @@ PYEOF
 
 send_enter() {
     # GRUB menu waits for Enter on this config (no boot timeout set).
-    # Send Ret via QMP send-key a few times until the kernel starts.
-    python3 - "$MONSOCK" <<'PYEOF'
-import socket, json, sys
+    # amd64 GRUB reads the graphical keyboard; arm64 GRUB has serial
+    # console only. Send both: QMP send-key (ret) and serial '\r'.
+    python3 - "$MONSOCK" "$SERIAL_SOCK" <<'PYEOF'
+import socket, json, sys, time
+qmp_path, ser_path = sys.argv[1], sys.argv[2]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.settimeout(15)
-s.connect(sys.argv[1])
+s.connect(qmp_path)
 f = s.makefile("rw")
 f.readline()
 def cmd(obj):
@@ -109,7 +112,18 @@ cmd({"execute": "qmp_capabilities"})
 for _ in range(3):
     r = cmd({"execute": "send-key", "arguments": {"keys": [{"type": "qcode", "data": "ret"}]}})
     print("send-key ret:", json.dumps(r)[:200])
+    time.sleep(0.3)
 s.close()
+# Serial GRUB console (arm64): write Enter to the chardev socket.
+try:
+    ss = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    ss.settimeout(5)
+    ss.connect(ser_path)
+    ss.sendall(b"\r")
+    ss.close()
+    print("serial enter sent")
+except Exception as e:
+    print("serial enter failed:", e)
 PYEOF
 }
 
@@ -136,7 +150,7 @@ save_tree
 timeout "$TIMEOUT" "$QEMU" $QEMU_FLAGS \
     -m 2048 \
     -display none \
-    -serial file:"$LOG" \
+    -serial unix:"$SERIAL_SOCK",server,nowait -serial file:"$LOG" \
     -qmp unix:"$MONSOCK",server,nowait \
     -cdrom "$ISO" \
     -boot order=d \
@@ -179,7 +193,7 @@ if kill -0 "$QPID" 2>/dev/null; then
     kill -9 "$QPID" 2>/dev/null || true
 fi
 wait "$QPID" 2>/dev/null || true
-rm -f "$MONSOCK"
+rm -f "$MONSOCK" "$SERIAL_SOCK"
 
 if [ -f "$SHOT" ]; then
     ls -l "$SHOT"
