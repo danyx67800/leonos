@@ -84,34 +84,34 @@ LOOP=$(timeout 60 losetup --find --partscan --show "$IMAGE") \
 # runners). Bound it to 30s and continue; the partition check below is the
 # real gate.
 timeout 30 udevadm settle || true
-# In CI the partition nodes can appear after udevadm returns (run
-# 48419484783: p3 missing at cryptsetup). Wait for them; also create any
-# missing node from /proc/partitions if udev never does (container).
+# Waits for the partition nodes to exist AND be readable/writable:
+# [-e] alone passes for a dangling symlink, and cryptsetup then fails
+# with "does not exist or access denied" (integration run 48420418571).
+# If udev never creates them, create the nodes from /proc/partitions.
 for _try in $(seq 1 30); do
     ok=1
     for index in 1 2 3; do
-        [ -e "${LOOP}p${index}" ] || ok=0
+        [ -r "${LOOP}p${index}" ] && [ -w "${LOOP}p${index}" ] || ok=0
     done
     [ "$ok" -eq 1 ] && break
-    [ "$_try" -eq 15 ] && {
+    if [ "$_try" -eq 15 ]; then
         loopnum=${LOOP##*/loop}
         for index in 1 2 3; do
-            [ -e "${LOOP}p${index}" ] || {
+            if [ ! -e "${LOOP}p${index}" ]; then
                 minor=$(awk -v n="${loopnum}p${index}" '$2 == n {print $3}' /proc/partitions)
-                [ -n "$minor" ] && mknod "${LOOP}p${index}" b 7 "$minor" 2>/dev/null || true
-            }
+                if [ -n "$minor" ]; then
+                    mknod "${LOOP}p${index}" b 7 "$minor" 2>/dev/null || true
+                fi
+            fi
         done
-    }
+    fi
     sleep 1
 done
 for index in 1 2 3; do
-    [ -e "${LOOP}p${index}" ] || fail "missing partition p${index}"
+    [ -r "${LOOP}p${index}" ] && [ -w "${LOOP}p${index}" ] \
+        || fail "missing partition p${index}"
 done
 
-# cryptsetup needs the node to be readable; a node created by mknod above
-# may still lack permissions in the container. Best effort, then the real
-# gate is the isLuks call itself.
-chmod 600 "${LOOP}p1" "${LOOP}p2" "${LOOP}p3" 2>/dev/null || true
 timeout 60 cryptsetup isLuks "${LOOP}p3" || fail "p3 is not a LUKS volume"
 LUKS_DUMP=$(timeout 60 cryptsetup luksDump "${LOOP}p3" 2>/dev/null) || fail "luksDump failed"
 # luksDump prints "Version:\t2" (a tab, not a space). Match any space.
