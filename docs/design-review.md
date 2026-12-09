@@ -239,3 +239,46 @@ Known limits, honestly stated:
 
 Status: Phase 5 criteria PASS with the gaps above. Next: Phase 6 (installer)
 or the UTM VM for a real interactive session — owner's choice.
+
+### Phase 6 — installer UI prototype + backend (2026-12-09)
+
+Two deliverables, two kinds of evidence:
+
+- **Installer UI prototype** (`shell/qml/InstallerView.qml`): three steps —
+  Disk, Account, Confirm — with the same tokens, spacing and states as the
+  shell. Screenshots come from the shell CI (`tests/shell-screenshots.sh`,
+  six additional shots).
+- **Installer backend** (`installer/leon-install`): no UI of its own; evidence
+  is the install/verify/boot log, not a picture. Run `48396816758`: the
+  backend installs into a disk image (GPT, LUKS2 + recovery key, btrfs
+  `@`/`@home`, user, GRUB removable EFI) on amd64 and arm64; verification
+  checks LUKS2, fstab, crypttab, account, hardening and GRUB, opens the
+  volume with passphrase and recovery key, and boots the installed amd64
+  disk in QEMU/OVMF to a serial `login:` prompt (`BOOT OK`).
+
+Criteria verdict (installer screenshots: disk, account, confirm, steps 1–3):
+
+- Visual hierarchy: PASS — one title and one primary action per step; the
+  step indicator stays secondary.
+- Alignment: PASS — same 4px grid and 24px insets as the shell; content
+  starts below the step indicator (no overlap, fixed after round 1).
+- Density: PASS — calm form; no decorative clutter.
+- Radius coherence: PASS — only 0/6/12px.
+- Contrast: PASS — colours come only from `Theme.qml` (Phase 2 gate).
+- States: PASS — primary button and form fields show hover/focus/disabled
+  states in the screenshots.
+- Text at 150%: PASS — the installer views scale with the shell UI scale;
+  no clipping in the shots.
+
+Known limits, honestly stated:
+
+- The UI is a prototype: values are sample data and the Install button is
+  not wired to the backend. No live ISO with the installer UI yet.
+- No real disk detection, no privileged UI→backend channel yet.
+- Secure Boot/shim and TPM are not integrated; real hardware install is
+  unverified. arm64 boot of the installed disk is not covered (install +
+  verify only).
+
+Status: Phase 6 criteria PASS with the gaps above. Next: live image with
+the installer UI, or the UTM VM for a real interactive session — owner's
+choice.

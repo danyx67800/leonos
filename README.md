@@ -7,17 +7,17 @@ privacy, installation and updates.
 **No telemetry by default.** No analytics, no remote crash reporting, no "phone-home"
 network calls unless you explicitly opt in.
 
-> Status: **Phase 5 — privacy service + Settings (verified 2026-12-09, runs
-> `48346191216` and `48346968597`).** Phases 1–4 are closed: minimal bootable
+> Status: **Phase 6 — installer backend + UI prototype (verified 2026-12-09,
+> installer run `48396816758`).** Phases 1–5 are closed: minimal bootable
 > Trixie ISO, design system, Smithay compositor + QML shell, interactive bar,
-> Dock and privacy panel. Phase 5 adds `services/leon-privacy` — a per-user
-> session-bus service with a local 7-day access log and revocable access — and
-> connects the privacy panel and the new Settings window to it. If the service
-> is absent, the UI says so; there are no sample rows. The XDG portals are not
-> connected yet, so no real sensor access is recorded in this phase (CI uses
-> seeded test events). Window management, Search, the installer and the OTA
-> updater come in later phases. Bare-metal DRM, an interactive session and real
-> hardware remain unverified.
+> Dock and privacy panel, privacy service + Settings. Phase 6 adds the real
+> installer backend (`installer/leon-install`: GPT, LUKS2 with recovery key,
+> btrfs `@`/`@home`, user, GRUB removable EFI) — CI installs into a disk image
+> on amd64 and arm64, verifies the result, and boots the installed amd64 disk
+> in QEMU/OVMF to a login prompt — plus a navigable installer UI prototype
+> (Disk / Account / Confirm, not yet wired to the backend). The live ISO with
+> the installer UI, real disk detection, Secure Boot and TPM are not done yet.
+> Bare-metal DRM, an interactive session and real hardware remain unverified.
 
 ## Principles
 

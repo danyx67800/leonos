@@ -76,6 +76,7 @@ jobs:
           # host /run and /sys) inherits the pipe and keeps the step open
           # after the test exits with 0, so GitHub never sees the step end.
           # With a file, the step ends as soon as the test process exits.
+          # shellcheck disable=SC2024 # redirect is intentionally done by the runner shell, not sudo
           sudo bash tests/install-test.sh "${{ matrix.arch }}" "${{ matrix.boot }}" \
             > install-test-output.log 2>&1
           rc=$?
