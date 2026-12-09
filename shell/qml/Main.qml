@@ -83,7 +83,7 @@ Window {
             anchors.leftMargin: theme.px(24)
             anchors.rightMargin: theme.px(24)
             open: root.settingsOpen
-            previewStates: root.demoStates
+            previewStates: root.demoStates || root.demoSettings
             onCloseRequested: root.closeSettings()
         }
 

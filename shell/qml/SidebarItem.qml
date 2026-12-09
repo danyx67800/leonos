@@ -8,12 +8,14 @@ Item {
     required property Theme theme
     property string text: ""
     property bool selected: false
+    // Forced hover for CI review screenshots only.
+    property bool previewHover: false
     signal clicked()
 
     implicitHeight: theme.px(34)
     activeFocusOnTab: true
 
-    readonly property bool hovered: mouse.containsMouse && !theme.headless
+    readonly property bool hovered: (mouse.containsMouse && !theme.headless) || previewHover
 
     Rectangle {
         anchors.fill: parent

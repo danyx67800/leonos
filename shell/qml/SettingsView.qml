@@ -121,6 +121,7 @@ Item {
                             theme: view.theme
                             text: modelData.title
                             selected: view.selectedPage === modelData.key
+                            previewHover: view.previewStates && modelData.key === "updates"
                             onClicked: view.selectedPage = modelData.key
                         }
                     }
