@@ -25,6 +25,13 @@ cd image
 lb clean --purge 2>/dev/null || true
 lb config \
     --distribution trixie \
+    --parent-distribution trixie \
+    --mirror-bootstrap http://deb.debian.org/debian \
+    --mirror-chroot http://deb.debian.org/debian \
+    --mirror-binary http://deb.debian.org/debian \
+    --mirror-chroot-security http://security.debian.org/debian-security \
+    --mirror-binary-security http://security.debian.org/debian-security \
+    --keyring-packages debian-archive-keyring \
     --architecture "$LB_ARCH" \
     --binary-images iso-hybrid \
     --iso-application "LeonOS" \
