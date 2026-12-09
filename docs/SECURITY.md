@@ -111,7 +111,7 @@ Eseguita in CI e registrata nel report di fase. Esito binario per riga.
 
 | Fase | Implementato | Verificato | Note |
 |---|---|---|---|
-| 1 Fondazioni | Documento, CI lint con gitleaks, permissions minime | actionlint + gitleaks locali e in CI | hardening di sistema: non ancora (servono ISO+boot test) |
+| 1 Fondazioni | Documento, CI lint con gitleaks, permissions minime, ISO minima Trixie + boot test QEMU | actionlint + gitleaks + shellcheck in CI; boot test verde amd64 (KVM) e arm64 (software+AAVMF), run `48312011451`, login prompt verificato su seriale | hook sysctl presente nella ISO; verifica valori a runtime in Fase 5. Non verificato: hardware reale, Secure Boot, VM UTM locale |
 | 5 Sicurezza di default | — | — | checklist sezione 9 si attiva qui |
 | 7 OTA | — | — | test firma manifest, rollback |
 

@@ -130,6 +130,17 @@ per accelerazione hardware su x64; su arm64 la stessa verifica va fatta **prima*
 assumerla (se KVM non è disponibile, fallback documentato: accelerazione software,
 più lento — non blocca la fase, ma va scritto nel report).
 
+Stato Fase 1 (verificato in CI, run `48312011451`, 2026-12-09):
+ISO minima Trixie costruita in container `debian:trixie` (live-build Debian,
+non quello Ubuntu: i default Ubuntu — mirror, casper, upstart, GRUB legacy —
+rompevano la build su host Ubuntu). Boot test QEMU verde su entrambe le arch:
+amd64 con KVM (`debian login:` su ttyS0), arm64 in emulazione software con
+firmware UEFI AAVMF (`debian login:` su seriale). GRUB non ha timeout di
+avvio automatico nella config generata: il boot test preme Invio via QMP
+(tastiera grafica su amd64, console seriale su arm64). SHA-256 ISO:
+amd64 `335f910d…`, arm64 `8939b4ac…` (artefatti del run).
+Non verificato: boot su hardware reale, Secure Boot, VM UTM locale (Fase 3).
+
 Spazio runner ~14 GB: la build libera spazio prima di live-build
 (azione `jlumbroso/free-disk-space` pinnata a SHA) e usa cache apt dove possibile.
 Limite job 6h: build e boot test sono job separati collegati da artefatti.
