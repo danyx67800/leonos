@@ -48,7 +48,7 @@ echo "install-test: building a Debian trixie rootfs for $ARCH with debootstrap"
 mkdir -p "$ROOTFS"
 # debootstrap directly on the runner (root). It mounts /proc, /sys and /dev
 # in stage 2, so it runs in this shell, not nested further. 20 minutes max.
-timeout 1200 debootstrap --arch=$ARCH --variant=minbase \
+timeout 1200 debootstrap --arch="$ARCH" --variant=minbase \
   --include=systemd-sysv,initramfs-tools,cryptsetup-initramfs,linux-image-$KERNEL,grub-efi-$GRUB,btrfs-progs,sudo \
   trixie "$ROOTFS" http://deb.debian.org/debian 2>&1 | tee "$WORK/debootstrap.log"
 
