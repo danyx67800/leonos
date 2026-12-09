@@ -117,3 +117,64 @@ Limits, honestly stated:
 
 Status: Phase 3 skeleton criteria PASS with the gaps above. Component-level
 review (top bar, dock, privacy panel as interactive surfaces) is Phase 4.
+
+### Phase 4 — interactive shell components (2026-12-09)
+
+The shell is interactive now. Top bar: app name + app menu with a real
+disabled item, privacy indicator, network, clock. Dock: click or
+Space/Enter switches the active app and the dot follows. Privacy panel:
+four apps with access kind, time, and a revoke/restore switch. Hover,
+keyboard focus and disabled states live in `BarButton.qml`,
+`LeonSwitch.qml`, `TopBar.qml`, `Dock.qml` and `PrivacyPanel.qml`;
+`Theme.qml` gained a UI scale factor (100–200%).
+
+CI run `48340058956` (amd64 + arm64): build green, five screenshots per
+architecture — `shell-light.png`, `shell-dark.png`,
+`shell-high-contrast.png`, `shell-states.png` (menu open, forced hover on
+one menu row, the privacy chip and a dock tile, focus ring on the Camera
+switch, Maps revoked, Close window disabled) and `shell-scale-150.png`.
+
+Round 1 (`48339368001`) failed this review: the offscreen platform reported
+a cursor inside the "Files" button, so the default shot showed a hover fill
+with no pointer. Fixed by turning pointer hover off in headless mode
+(`Startup.headless`); review shots use explicit preview states. Round 2 is
+the run above.
+
+Criteria verdict (light, dark, high-contrast, states, 150%):
+
+- Visual hierarchy: PASS — the privacy panel is the single focal point;
+  the app menu in the states shot stays secondary (top-left, 192px wide).
+- Alignment: PASS — 24px panel padding, 56px rows, 8px bar margin; the
+  logical layout stays on the 4px scale and at 150% all tokens scale
+  together, so no element leaves the grid.
+- Density: PASS — one bar, one panel, one dock; no decorative element was
+  added, and the empty desktop stays calm.
+- Radius coherence: PASS — only 0/6/12px; the switch track and the 4px
+  active dot are functional shapes (radius = half height), the same
+  exception recorded in Phase 3.
+- Contrast: PASS — every colour comes from `Theme.qml`, still checked
+  against the token file (13 × 3 themes) and measured by the Phase 2 gate.
+  The focus ring is accent on surface1: 6.25:1 on light, 7.96:1 on dark.
+- States: PASS — hover (dock tile, menu row, privacy chip), focus (Camera
+  switch ring), disabled (Close window, `#86837C` on white) and revoked
+  (Maps row in warning colour, switch off) are distinct in the states shot.
+- Text at 150%: PASS — bar, panel and dock reflow inside 1440×900 with no
+  clipping. The shell implements 150% as a UI scale (type + spacing +
+  radii together), not as a text-only multiplier; a text-only setting, if
+  needed, belongs to Settings.
+
+Known limits, honestly stated:
+
+- Tab traversal and Space/Enter activation are implemented but not
+  exercised in CI: the screenshots use forced preview states. Real keyboard
+  input still needs the UTM session, which does not exist yet.
+- Dock tiles show initials: the Leon Icons set is not wired into QML yet.
+- Privacy data is local sample data; there is no xdg-desktop-portal or
+  `leon-privacy` feed (Phase 5).
+- Menu actions only close the menu: there is no window manager yet.
+- Motion is 150ms state feedback; fluidity is not judged in CI (software
+  rendering).
+
+Status: Phase 4 criteria PASS with the gaps above. Next: Phase 5 (live
+privacy feed + Settings) or the UTM VM for a real interactive session —
+owner's choice.

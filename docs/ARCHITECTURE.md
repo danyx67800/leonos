@@ -175,7 +175,7 @@ Limite job 6h: build e boot test sono job separati collegati da artefatti.
   il solo testo: la scala solo-testo separata arriva con Impostazioni.
 - Nessuna nuova dipendenza: solo moduli Qt Quick già registrati, niente
   QtQuick.Controls né QtQuick.Shapes.
-- Screenshot headless: 3 temi + 1 stato interattivo + 1 a 150%, su amd64 e arm64.
+- Screenshot headless: 3 temi + 1 stato interattivo + 1 a 150%, su amd64 e arm64 (run `48340058956`). In modalità headless l'hover da puntatore è spento: le schermate di review usano stati forzati espliciti.
 - Non implementato e **non verificato**: Ricerca, Impostazioni, Centro di
   controllo, notifiche, sessione Wayland interattiva, collegamento ai portali
   XDG e al servizio `leon-privacy` (Fase 5).
