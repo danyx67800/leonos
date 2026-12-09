@@ -44,15 +44,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "install-test: building a Debian trixie rootfs for $ARCH (debootstrap in container)"
+echo "install-test: building a Debian trixie rootfs for $ARCH with debootstrap"
 mkdir -p "$ROOTFS"
-docker run --rm --privileged -v "$ROOTFS:/rootfs" debian:trixie bash -euc "
-    apt-get update -qq
-    apt-get install -y -qq debootstrap
-    debootstrap --arch=$ARCH --variant=minbase \
-      --include=systemd-sysv,initramfs-tools,cryptsetup-initramfs,linux-image-$KERNEL,grub-efi-$GRUB,btrfs-progs,sudo \
-      trixie /rootfs http://deb.debian.org/debian
-" 2>&1 | tee "$WORK/debootstrap.log"
+# debootstrap directly on the runner (root). It mounts /proc, /sys and /dev
+# in stage 2, so it runs in this shell, not nested further. 20 minutes max.
+timeout 1200 debootstrap --arch=$ARCH --variant=minbase \
+  --include=systemd-sysv,initramfs-tools,cryptsetup-initramfs,linux-image-$KERNEL,grub-efi-$GRUB,btrfs-progs,sudo \
+  trixie "$ROOTFS" http://deb.debian.org/debian 2>&1 | tee "$WORK/debootstrap.log"
 
 printf '%s' 'leonos-test-pass' > "$PASS"
 chmod 600 "$PASS"
@@ -74,8 +72,8 @@ cat > "$CONFIG" <<EOF
 EOF
 chmod 600 "$CONFIG"
 
-echo "install-test: running the installer"
-python3 "$ROOT_DIR/installer/leon-install" --config "$CONFIG" 2>&1 | tee "$LOG"
+echo "install-test: running the installer (30 minutes max)"
+timeout 1800 python3 "$ROOT_DIR/installer/leon-install" --config "$CONFIG" 2>&1 | tee "$LOG"
 
 echo "install-test: verifying the installed disk"
 LOOP=$(losetup --find --partscan --show "$IMAGE")
