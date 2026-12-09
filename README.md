@@ -7,17 +7,17 @@ privacy, installation and updates.
 **No telemetry by default.** No analytics, no remote crash reporting, no "phone-home"
 network calls unless you explicitly opt in.
 
-> Status: **Phase 4 — interactive shell (verified 2026-12-09, run `48340058956`).**
-> Phase 1 (minimal bootable Trixie ISO, verified in QEMU on amd64 and arm64),
-> Phase 2 (design system) and Phase 3 (Smithay compositor + QML shell skeleton,
-> built and tested on both architectures) are closed. Phase 4 makes the top bar,
-> Dock and privacy panel interactive — hover, keyboard focus, disabled and
-> revoked states — and adds a 100–200% UI scale, reviewed with headless
-> screenshots on both architectures. Gaps are listed in `docs/design-review.md`:
-> real keyboard input, live data and window management are still missing.
-> Window management, live system data, Search, Settings, the installer and the
-> OTA updater come in later phases. Bare-metal DRM, an interactive session and
-> real hardware remain unverified.
+> Status: **Phase 5 — privacy service + Settings (verified 2026-12-09, runs
+> `48346191216` and `48346968597`).** Phases 1–4 are closed: minimal bootable
+> Trixie ISO, design system, Smithay compositor + QML shell, interactive bar,
+> Dock and privacy panel. Phase 5 adds `services/leon-privacy` — a per-user
+> session-bus service with a local 7-day access log and revocable access — and
+> connects the privacy panel and the new Settings window to it. If the service
+> is absent, the UI says so; there are no sample rows. The XDG portals are not
+> connected yet, so no real sensor access is recorded in this phase (CI uses
+> seeded test events). Window management, Search, the installer and the OTA
+> updater come in later phases. Bare-metal DRM, an interactive session and real
+> hardware remain unverified.
 
 ## Principles
 

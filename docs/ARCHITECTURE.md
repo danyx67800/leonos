@@ -178,9 +178,22 @@ Limite job 6h: build e boot test sono job separati collegati da artefatti.
 - Nessuna nuova dipendenza: solo moduli Qt Quick già registrati, niente
   QtQuick.Controls né QtQuick.Shapes.
 - Screenshot headless: 3 temi + 1 stato interattivo + 1 a 150%, su amd64 e arm64 (run `48340058956`). In modalità headless l'hover da puntatore è spento: le schermate di review usano stati forzati espliciti.
-- Non implementato e **non verificato**: Ricerca, Impostazioni, Centro di
-  controllo, notifiche, sessione Wayland interattiva, collegamento ai portali
-  XDG e al servizio `leon-privacy` (Fase 5).
+- Non implementato e **non verificato**: Ricerca, Centro di controllo,
+  notifiche, sessione Wayland interattiva, collegamento ai portali XDG.
+
+### Stato Fase 5 (2026-12-09)
+
+- `services/leon-privacy` implementato con l'API D-Bus descritta nella
+  sezione 9, storage JSON 0600/0700, retention 7 giorni e revoca persistente.
+- Shell: client `PrivacyClient`, pannello privacy con feed reale e
+  Impostazioni (Privacy/Updates/About, sidebar con ricerca, Clear history).
+- Verificato in CI: test D-Bus su amd64 e arm64 (run `48346191216`);
+  screenshot con feed live, stati forzati e 150% su amd64 e arm64 (run
+  `48346968597`), con probe del client `available=true accesses=4`.
+- Non collegato: `xdg-desktop-portal`; nessun evento reale registrato in
+  questa fase. Gli screenshot usano eventi di test inseriti via D-Bus.
+- Non verificato: input di tastiera reale in Impostazioni, sessione Wayland
+  interattiva, VM UTM (non creata).
 
 ## 9. Servizio privacy (Fase 5)
 

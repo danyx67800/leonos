@@ -178,3 +178,64 @@ Known limits, honestly stated:
 Status: Phase 4 criteria PASS with the gaps above. Next: Phase 5 (live
 privacy feed + Settings) or the UTM VM for a real interactive session —
 owner's choice.
+
+### Phase 5 — live privacy feed + Settings (2026-12-09)
+
+Two deliverables:
+
+- **`services/leon-privacy`**: per-user session-bus service
+  (`org.leonos.Privacy`) with a JSON access log (file 0600, directory 0700),
+  7-day retention, 1000-entry cap, and revoke/restore that survives
+  `ClearHistory`. No network, no root. D-Bus test run `48346191216`: green on
+  amd64 and arm64 (record, validation, revoke/restore, old/future rejection,
+  clear history, newest-first order, file modes).
+- **Shell**: `PrivacyClient` (Qt 6 D-Bus) exposes the feed to QML. The
+  privacy panel and the new Settings window read it; no sample rows remain.
+  If the service is not running, the UI says so. Settings has a searchable
+  sidebar, Privacy / Updates / About pages and Clear history.
+
+Shell screenshots run `48346968597` (amd64 + arm64), rendered inside one
+private `dbus-run-session` with four seeded test events; the run also
+asserts the bridge with `--check-privacy` (`available=true accesses=4`).
+
+Screenshot rounds:
+
+| Round | Runs | Result |
+|---|---|---|
+| 1 | 48344468997 / 48344468867 | FAIL: the test and screenshot scripts were not executable, so `dbus-run-session` could not exec them. Fixed with mode 755. |
+| 2 | 48345279486 | Build and shots green, but the image showed the feed oldest-first: the store prepended events instead of sorting by timestamp. Fixed the store; the first order assertion (run `48345832832`) kept an older event and failed, then passed with a clean history. |
+| 3 | 48346968597 | PASS. The Settings shot now also forces a sidebar hover (Updates) and the first switch focus ring (Camera). |
+
+Criteria verdict (light, dark, high-contrast, states, settings, settings 150%, desktop 150%):
+
+- Visual hierarchy: PASS — Settings has one focal page title; the sidebar
+  and Clear history stay secondary. The desktop panel remains the identity
+  component.
+- Alignment: PASS — 8/12/24px insets, 56px rows, 4px logical grid; every
+  token scales together at 150%.
+- Density: PASS — calm, not cramped; the empty space under four rows is
+  data-dependent, not a fixed box.
+- Radius coherence: PASS — only 0/6/12px; switch track and active dot are
+  functional shapes (radius = half height), as recorded before.
+- Contrast: PASS — colours come only from `Theme.qml`; revoked text uses the
+  measured warning token and the focus ring the measured accent.
+- States: PASS — sidebar selected (accentSoft + 2px bar), hover (Updates),
+  switch focus ring (Camera); the desktop states shot still covers disabled
+  menu item, revoked row and dock/menu hover.
+- Text at 150%: PASS — Settings scales to 1368×678 inside 1440×900 with no
+  clipping; the desktop 150% shot is unchanged.
+
+Known limits, honestly stated:
+
+- `xdg-desktop-portal` is not connected: no real camera, microphone,
+  location or file access is recorded. The feed in CI comes from events
+  inserted over D-Bus by `tests/privacy-seed.sh`.
+- Any process of the same user can call the service: the session bus is the
+  trust domain.
+- Keyboard traversal inside Settings is implemented but not exercised in CI;
+  the screenshots use forced focus states.
+- No window manager yet: Settings is a shell surface, not a managed window.
+- Motion smoothness is not judged in CI (software rendering).
+
+Status: Phase 5 criteria PASS with the gaps above. Next: Phase 6 (installer)
+or the UTM VM for a real interactive session — owner's choice.
