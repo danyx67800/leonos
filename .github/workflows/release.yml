@@ -44,26 +44,38 @@ jobs:
           export SOURCE_DATE_EPOCH="$SDE"
           docker run --rm --privileged -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" -v "$PWD:/work" -w /work debian:trixie bash -euc 'apt-get update && apt-get install -y live-build debootstrap debian-archive-keyring && ./scripts/build-iso.sh "${{ matrix.arch }}"'
 
-      # Signing (minisign, ed25519) is activated in Phase 7 once the release
-      # Environment secret exists. Until then this workflow must not publish
-      # unsigned artifacts as "stable": keep it disabled by failing here.
-      - name: Sign manifest and ISO (Phase 7)
+      - name: Build OTA payload and signed manifest
         env:
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
         run: |
           if [ -z "$MINISIGN_SECRET_KEY" ]; then
-            echo "Phase 7 not implemented: no signing secret configured in the release Environment." >&2
+            echo "No signing secret configured in the release Environment." >&2
             echo "Refusing to publish unsigned release artifacts." >&2
             exit 1
           fi
-          echo "Signing implemented in Phase 7 (leon-updater manifest verification)."
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq minisign debootstrap
+          VERSION="${GITHUB_REF_NAME#v}"
+          chmod +x scripts/make-payload.sh
+          sudo bash scripts/make-payload.sh "${{ matrix.arch }}" "$VERSION" artifacts
+          LEONOS_PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            LEONOS_CHANGELOG="LeonOS $VERSION" \
+            python3 scripts/make-manifest.py "${{ matrix.arch }}" "$VERSION" artifacts
+          printf '%s' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/minisign.sec"
+          chmod 600 "$RUNNER_TEMP/minisign.sec"
+          minisign -S -s "$RUNNER_TEMP/minisign.sec" -W \
+            -m "artifacts/leonos-latest-${{ matrix.arch }}.json" \
+            -x "artifacts/leonos-latest-${{ matrix.arch }}.json.minisig"
+          minisign -R -s "$RUNNER_TEMP/minisign.sec" -p artifacts/release.pub
+          rm -f "$RUNNER_TEMP/minisign.sec"
+          ls -l artifacts/
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso
+          subject-path: artifacts/leonos-latest-${{ matrix.arch }}.json
 
-      - name: Publish GitHub Release with ISO and checksum
+      - name: Publish GitHub Release with ISO, payload and signed manifest
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ github.ref_name }}
@@ -71,4 +83,8 @@ jobs:
           files: |
             artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso
             artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso.sha256
+            artifacts/leonos-${{ github.ref_name }}-${{ matrix.arch }}.tar.gz
+            artifacts/leonos-latest-${{ matrix.arch }}.json
+            artifacts/leonos-latest-${{ matrix.arch }}.json.minisig
+            artifacts/release.pub
           generate_release_notes: true

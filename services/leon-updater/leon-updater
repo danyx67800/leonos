@@ -1,0 +1,490 @@
+#!/usr/bin/env python3
+"""LeonOS OTA updater (Phase 7).
+
+Signed manifest flow, btrfs snapshot rollback, local boot counting.
+No daemon, no timer, no token, no forced reboot. The user runs this
+command explicitly.
+
+Manifest (JSON, schema 1) is verified with minisign BEFORE it is read.
+The artifact hash and size in the signed manifest are verified before
+the payload is applied. See docs/ARCHITECTURE.md section 3 and 11.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+STATE_NAME = ".leon-updater-state.json"
+SNAPSHOT_META = "pre-update.meta.json"
+MAX_BOOT_ATTEMPTS = 3
+DEFAULT_BASE_URL = (
+    "https://github.com/danyx67800/leonos/releases/latest/download"
+)
+DEFAULT_PUBLIC_KEY = "/etc/leonos/release.pub"
+DEFAULT_MANIFEST_NAME = "leonos-latest-{arch}.json"
+
+
+class UpdateError(Exception):
+    """A condition the updater must not continue past."""
+
+
+def run(args, *, check=True, capture=False):
+    pretty = " ".join(str(part) for part in args)
+    print(f"+ {pretty}", flush=True)
+    kwargs = {"text": True}
+    if capture:
+        kwargs["stdout"] = subprocess.PIPE
+        kwargs["stderr"] = subprocess.PIPE
+    try:
+        result = subprocess.run([str(part) for part in args], **kwargs)
+    except FileNotFoundError as exc:
+        raise UpdateError(f"tool not found: {exc.filename}") from exc
+    if capture and result.stdout:
+        print(result.stdout, end="", flush=True)
+    if capture and result.stderr:
+        print(result.stderr, end="", file=sys.stderr, flush=True)
+    if check and result.returncode != 0:
+        raise UpdateError(f"command failed ({result.returncode}): {pretty}")
+    return result
+
+
+def detect_arch():
+    machine = platform.machine().lower()
+    if machine in ("x86_64", "amd64"):
+        return "amd64"
+    if machine in ("aarch64", "arm64"):
+        return "arm64"
+    raise UpdateError(f"unsupported architecture: {machine}")
+
+
+def version_tuple(text):
+    if not isinstance(text, str) or not VERSION_RE.match(text):
+        raise UpdateError(f"invalid version: {text!r}")
+    return tuple(int(part) for part in text.split("."))
+
+
+def read_release_version(root):
+    path = Path(root) / "etc" / "leonos-release"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise UpdateError(f"cannot read {path}: {exc}") from exc
+    for line in text.splitlines():
+        if line.startswith('VERSION='):
+            value = line.split("=", 1)[1].strip().strip('"')
+            return value
+    raise UpdateError(f"no VERSION in {path}")
+
+
+def download(url, dest, resume=True):
+    """Download to dest with Range resume when the server supports it."""
+    dest = Path(dest)
+    offset = dest.stat().st_size if resume and dest.exists() else 0
+    request = urllib.request.Request(url, headers={"User-Agent": "leon-updater/0.1"})
+    if offset:
+        request.add_header("Range", f"bytes={offset}-")
+    try:
+        response = urllib.request.urlopen(request, timeout=120)
+    except (urllib.error.URLError, OSError) as exc:
+        raise UpdateError(f"download failed for {url}: {exc}") from exc
+    with response:
+        if offset and response.status != 206:
+            offset = 0
+        mode = "ab" if offset else "wb"
+        with open(dest, mode) as handle:
+            shutil.copyfileobj(response, handle, length=1024 * 256)
+    return dest
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 256), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def verify_signature(manifest_path, signature_path, public_key, minisign="minisign"):
+    if not os.path.isfile(public_key):
+        raise UpdateError(f"public key not found: {public_key}")
+    result = run(
+        [minisign, "-V", "-p", public_key, "-x", signature_path, "-m", manifest_path],
+        check=False, capture=True,
+    )
+    if result.returncode != 0:
+        raise UpdateError("manifest signature verification failed")
+
+
+def parse_manifest(path, arch):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise UpdateError(f"invalid manifest JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise UpdateError("manifest must be a JSON object")
+    if data.get("schema") != 1:
+        raise UpdateError(f"unsupported manifest schema: {data.get('schema')!r}")
+    if data.get("arch") != arch:
+        raise UpdateError(
+            f"manifest arch {data.get('arch')!r} does not match this system ({arch})"
+        )
+    version = data.get("version")
+    version_tuple(version)
+    artifact = data.get("artifact")
+    if not isinstance(artifact, dict):
+        raise UpdateError("manifest artifact is required")
+    name = artifact.get("name")
+    url = artifact.get("url")
+    size = artifact.get("size")
+    sha256 = artifact.get("sha256")
+    if not isinstance(name, str) or not name or "/" in name or ".." in name:
+        raise UpdateError("manifest artifact name is invalid")
+    if not isinstance(url, str) or not url:
+        raise UpdateError("manifest artifact url is required")
+    if not isinstance(size, int) or size <= 0:
+        raise UpdateError("manifest artifact size is invalid")
+    if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+        raise UpdateError("manifest artifact sha256 is invalid")
+    return data
+
+
+def is_btrfs(path):
+    try:
+        out = run(["stat", "-f", "-c", "%T", str(path)], capture=True).stdout
+    except UpdateError:
+        return False
+    return "btrfs" in out
+
+
+def same_filesystem(a, b):
+    try:
+        sa = os.stat(a)
+        sb = os.stat(b)
+    except OSError:
+        return False
+    return sa.st_dev == sb.st_dev
+
+
+def sync_tree(source, dest):
+    # Copy the *contents* of source into dest. Plain source/ -> dest/
+    # with --delete does not replace existing files inside directories
+    # that already exist in dest (e.g. etc/leonos-release).
+    # --checksum: same-size files changed within the same second must
+    # still be detected (quick-check would skip them).
+    run(["rsync", "-aHAXc", "--numeric-ids", "--delete", str(source) + "/.", str(dest) + "/"])
+
+
+def extract_payload(archive, staging):
+    """Safe tar extraction: absolute paths, .., devices and escaping
+    links are rejected. Returns the staging directory."""
+    staging = Path(staging)
+    staging.mkdir(parents=True, exist_ok=True)
+    root = staging.resolve()
+    with tarfile.open(archive, "r:*") as tar:
+        for member in tar.getmembers():
+            name = member.name
+            if os.path.isabs(name) or name.startswith("/") or ".." in Path(name).parts:
+                raise UpdateError(f"unsafe path in payload: {name}")
+            if member.isdev() or member.isfifo():
+                raise UpdateError(f"unsafe member type in payload: {name}")
+            target = (staging / name)
+            if member.issym():
+                resolved = (target.parent / member.linkname).resolve()
+                if not str(resolved).startswith(str(root)):
+                    raise UpdateError(f"link escapes staging in payload: {name}")
+            elif member.islnk():
+                # Hardlink names are paths inside the archive root.
+                resolved = (staging / member.linkname).resolve()
+                if not str(resolved).startswith(str(root)):
+                    raise UpdateError(f"link escapes staging in payload: {name}")
+            tar.extract(member, staging)
+    return staging
+
+
+class Updater:
+    def __init__(self, args):
+        self.arch = args.arch or detect_arch()
+        self.root = Path(args.root)
+        self.base_url = args.base_url.rstrip("/")
+        self.public_key = args.public_key
+        self.channel = args.channel
+        self.snapshot_dir = Path(args.snapshot_dir) if args.snapshot_dir else (
+            self.root.parent / ".snapshots"
+        )
+        self.state_dir = Path(args.state_dir)
+        self.manifest_name = args.manifest_name or DEFAULT_MANIFEST_NAME.format(
+            arch=self.arch
+        )
+        self.workdir = None
+
+    # -- state ---------------------------------------------------------
+    def state_path(self):
+        return self.state_dir / STATE_NAME
+
+    def load_state(self):
+        path = self.state_path()
+        if not path.exists():
+            return {}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def save_state(self, data):
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.state_dir, 0o700)
+        tmp = self.state_path().with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        os.chmod(tmp, 0o600)
+        tmp.replace(self.state_path())
+
+    # -- manifest ------------------------------------------------------
+    def fetch_verified_manifest(self, workdir):
+        manifest_url = f"{self.base_url}/{self.manifest_name}"
+        signature_url = manifest_url + ".minisig"
+        manifest_path = Path(workdir) / self.manifest_name
+        signature_path = Path(workdir) / (self.manifest_name + ".minisig")
+        download(manifest_url, manifest_path, resume=False)
+        download(signature_url, signature_path, resume=False)
+        verify_signature(manifest_path, signature_path, self.public_key)
+        return parse_manifest(manifest_path, self.arch)
+
+    def current_version(self):
+        return read_release_version(self.root)
+
+    # -- snapshot ------------------------------------------------------
+    def snapshot_target(self):
+        return self.snapshot_dir / "pre-update"
+
+    def snapshot_meta_path(self):
+        # Outside the snapshot itself: a btrfs snapshot can be read-only.
+        return self.snapshot_dir / "pre-update.meta.json"
+
+    def remove_snapshot(self, target):
+        if not target.exists():
+            return
+        run(["btrfs", "subvolume", "delete", str(target)], check=False)
+        if target.exists():
+            shutil.rmtree(target, ignore_errors=True)
+
+    def write_snapshot_meta(self):
+        self.snapshot_meta_path().write_text(
+            json.dumps({"version": self.current_version(), "root": str(self.root)}) + "\n",
+            encoding="utf-8",
+        )
+
+    def make_snapshot(self, allow_no_snapshot):
+        root = self.root
+        snap_root = self.snapshot_dir
+        root_resolved = root.resolve()
+        snap_resolved = snap_root.resolve()
+        if str(snap_resolved).startswith(str(root_resolved) + os.sep):
+            raise UpdateError("snapshot directory must not be inside the system root")
+        target = self.snapshot_target()
+        if not is_btrfs(root):
+            if not allow_no_snapshot:
+                raise UpdateError(
+                    "root is not btrfs; refusing update without a snapshot "
+                    "(use --allow-no-snapshot only for tests)"
+                )
+            print("warning: root is not btrfs; using a plain copy as test snapshot", flush=True)
+            snap_root.mkdir(parents=True, exist_ok=True)
+            os.chmod(snap_root, 0o700)
+            self.remove_snapshot(target)
+            target.mkdir(parents=True)
+            run(["rsync", "-aHAX", "--numeric-ids", str(root) + "/", str(target) + "/"])
+            self.write_snapshot_meta()
+            return target
+        ancestor = snap_root
+        while not ancestor.exists() and ancestor != ancestor.parent:
+            ancestor = ancestor.parent
+        if not same_filesystem(root, ancestor):
+            raise UpdateError(
+                "snapshot directory is not on the same btrfs filesystem as root"
+            )
+        snap_root.mkdir(parents=True, exist_ok=True)
+        os.chmod(snap_root, 0o700)
+        self.remove_snapshot(target)
+        run(["btrfs", "subvolume", "snapshot", "-r", str(root), str(target)])
+        self.write_snapshot_meta()
+        return target
+
+    # -- commands ------------------------------------------------------
+    def cmd_check(self):
+        with tempfile.TemporaryDirectory(prefix="leon-updater-") as workdir:
+            manifest = self.fetch_verified_manifest(workdir)
+        current = self.current_version()
+        newer = version_tuple(manifest["version"]) > version_tuple(current)
+        print(f"current: {current}")
+        print(f"available: {manifest['version']} ({'newer' if newer else 'not newer'})")
+        print(f"channel: {manifest.get('channel', self.channel)} arch: {manifest['arch']}")
+        if manifest.get("changelog"):
+            print(f"changelog: {manifest['changelog']}")
+        return 0
+
+    def cmd_update(self, allow_no_snapshot=False):
+        current = self.current_version()
+        with tempfile.TemporaryDirectory(prefix="leon-updater-") as workdir:
+            workdir = Path(workdir)
+            manifest = self.fetch_verified_manifest(workdir)
+            available = manifest["version"]
+            if version_tuple(available) <= version_tuple(current):
+                raise UpdateError(
+                    f"refusing downgrade: available {available} <= current {current} "
+                    "(use rollback for an explicit restore)"
+                )
+            artifact = manifest["artifact"]
+            artifact_path = workdir / artifact["name"]
+            if artifact["url"].startswith(("http://", "https://")):
+                url = artifact["url"]
+            else:
+                url = f"{self.base_url}/{artifact['url']}"
+            print(f"downloading {artifact['name']} ({artifact['size']} bytes)", flush=True)
+            download(url, artifact_path, resume=True)
+            if artifact_path.stat().st_size != artifact["size"]:
+                raise UpdateError("artifact size does not match the signed manifest")
+            if sha256_of(artifact_path) != artifact["sha256"]:
+                raise UpdateError("artifact SHA-256 does not match the signed manifest")
+            snapshot = self.make_snapshot(allow_no_snapshot)
+            staging = workdir / "payload"
+            extract_payload(artifact_path, staging)
+            print(f"applying {available} (snapshot: {snapshot})", flush=True)
+            sync_tree(staging, self.root)
+            new_version = self.current_version()
+            if new_version != available:
+                raise UpdateError(
+                    f"installed version {new_version} != manifest version {available}"
+                )
+            state = {
+                "pending_version": available,
+                "previous_version": current,
+                "boot_attempts": 0,
+                "snapshot": str(snapshot) if snapshot else None,
+            }
+            self.save_state(state)
+            print(f"UPDATE OK: {current} -> {available}")
+            print("Reboot when you choose. After a successful boot run: "
+                  "leon-updater confirm-boot")
+            return 0
+
+    def cmd_rollback(self):
+        snapshot = self.snapshot_target()
+        if not snapshot.is_dir():
+            raise UpdateError(f"no snapshot found at {snapshot}")
+        meta_path = self.snapshot_meta_path()
+        expected = None
+        if meta_path.exists():
+            try:
+                expected = json.loads(meta_path.read_text(encoding="utf-8")).get("version")
+            except (OSError, json.JSONDecodeError):
+                expected = None
+        print(f"rolling back from snapshot {snapshot}", flush=True)
+        sync_tree(snapshot, self.root)
+        if expected:
+            restored = self.current_version()
+            if restored != expected:
+                raise UpdateError(
+                    f"rollback verification failed: {restored} != snapshot {expected}"
+                )
+        state = self.load_state()
+        state.update({"pending_version": None, "boot_attempts": 0})
+        self.save_state(state)
+        print(f"ROLLBACK OK (version {self.current_version()})")
+        return 0
+
+    def cmd_status(self):
+        state = self.load_state()
+        print(f"arch: {self.arch}")
+        print(f"root: {self.root}")
+        print(f"version: {self.current_version()}")
+        print(f"channel: {self.channel}")
+        print(f"pending: {state.get('pending_version')}")
+        print(f"boot_attempts: {state.get('boot_attempts', 0)}")
+        print(f"snapshot: {state.get('snapshot')}")
+        return 0
+
+    def cmd_record_boot(self):
+        state = self.load_state()
+        if not state.get("pending_version"):
+            print("no pending update; nothing to count")
+            return 0
+        attempts = int(state.get("boot_attempts", 0)) + 1
+        state["boot_attempts"] = attempts
+        self.save_state(state)
+        print(f"boot attempt {attempts} for {state['pending_version']}")
+        if attempts > MAX_BOOT_ATTEMPTS:
+            print("too many attempts without confirm-boot; rolling back", flush=True)
+            return self.cmd_rollback()
+        return 0
+
+    def cmd_confirm_boot(self):
+        state = self.load_state()
+        state["pending_version"] = None
+        state["boot_attempts"] = 0
+        self.save_state(state)
+        print(f"boot confirmed at version {self.current_version()}")
+        return 0
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(
+        prog="leon-updater",
+        description="LeonOS signed OTA updater: check, update, rollback.",
+    )
+    parser.add_argument("--root", default="/", help="system root (default /)")
+    parser.add_argument("--base-url", default=DEFAULT_BASE_URL,
+                        help="static release URL base (no token, no REST API)")
+    parser.add_argument("--manifest-name", default=None,
+                        help="manifest file name (default leonos-latest-<arch>.json)")
+    parser.add_argument("--public-key", default=DEFAULT_PUBLIC_KEY,
+                        help="minisign public key file")
+    parser.add_argument("--snapshot-dir", default=None,
+                        help="snapshot directory (default <root-parent>/.snapshots)")
+    parser.add_argument("--state-dir", default="/var/lib/leon-updater",
+                        help="local state directory (mode 700)")
+    parser.add_argument("--arch", default=None, help="override architecture")
+    parser.add_argument("--channel", default="stable")
+    parser.add_argument("--allow-no-snapshot", action="store_true",
+                        help="tests only: update without a btrfs snapshot")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("check", "update", "rollback", "status", "record-boot", "confirm-boot"):
+        sub.add_parser(name)
+    args = parser.parse_args(argv)
+
+    try:
+        updater = Updater(args)
+        if args.command == "check":
+            return updater.cmd_check()
+        if args.command == "update":
+            return updater.cmd_update(allow_no_snapshot=args.allow_no_snapshot)
+        if args.command == "rollback":
+            return updater.cmd_rollback()
+        if args.command == "status":
+            return updater.cmd_status()
+        if args.command == "record-boot":
+            return updater.cmd_record_boot()
+        if args.command == "confirm-boot":
+            return updater.cmd_confirm_boot()
+        return 2
+    except UpdateError as exc:
+        print(f"leon-updater: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,52 @@
+name: Updater
+
+# Phase 7: test services/leon-updater with a local HTTP server on both
+# architectures: signed manifest accepted, tampered manifest and
+# downgrade rejected, update + snapshot, rollback byte-for-byte.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/leon-updater/**"
+      - "tests/updater-test.sh"
+      - ".github/workflows/updater.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/leon-updater/**"
+      - "tests/updater-test.sh"
+      - ".github/workflows/updater.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    name: test (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install OTA tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            python3 minisign rsync curl btrfs-progs
+
+      - name: Test updater with a local server
+        run: |
+          chmod +x services/leon-updater/leon-updater tests/updater-test.sh
+          bash tests/updater-test.sh "${{ matrix.arch }}"
