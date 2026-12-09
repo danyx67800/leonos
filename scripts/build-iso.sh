@@ -54,7 +54,7 @@ cd ..
 
 ISO=""
 # shellcheck disable=SC2043 # glob pattern, not a literal single file
-for f in image/live-image-"$LB_ARCH".iso; do
+for f in image/*.iso; do
     [ -f "$f" ] && ISO="$f"
 done
 if [ -z "$ISO" ] || [ ! -f "$ISO" ]; then
