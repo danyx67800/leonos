@@ -83,15 +83,17 @@ for index in 1 2 3; do
 done
 
 cryptsetup isLuks "${LOOP}p3" || fail "p3 is not a LUKS volume"
-LUKS_DUMP=$(cryptsetup luksDump "${LOOP}p3")
-case "$LUKS_DUMP" in
-    *"Version: 2"*) ;;
-    *) fail "not LUKS2" ;;
-esac
+LUKS_DUMP=$(cryptsetup luksDump "${LOOP}p3" 2>/dev/null) || fail "luksDump failed"
+# luksDump prints "Version:\t2" (a tab, not a space). Match any space.
+if ! grep -Eq '^Version:[[:space:]]+2([[:space:]]|$)' <<< "$LUKS_DUMP"; then
+    fail "not LUKS2"
+fi
 
-cryptsetup open --key-file "$PASS" "${LOOP}p3" verifyroot
+cryptsetup open --key-file "$PASS" "${LOOP}p3" verifyroot \
+    || fail "cannot open LUKS volume with the passphrase"
 mkdir -p "$MOUNT"
-mount -o subvol=@ /dev/mapper/verifyroot "$MOUNT"
+mount -o subvol=@ /dev/mapper/verifyroot "$MOUNT" \
+    || fail "cannot mount the installed root (subvol=@)"
 
 grep -q '^NAME="LeonOS"' "$MOUNT/etc/leonos-release" || fail "missing leonos-release"
 grep -qx 'leonos' "$MOUNT/etc/hostname" || fail "wrong hostname"
@@ -123,8 +125,9 @@ umount "$MOUNT/boot"
 umount "$MOUNT"
 cryptsetup close verifyroot
 
-cryptsetup open --key-file "$RECOVERY" "${LOOP}p3" verifyrecovery
-cryptsetup close verifyrecovery
+cryptsetup open --key-file "$RECOVERY" "${LOOP}p3" verifyrecovery \
+    || fail "cannot open LUKS volume with the recovery key"
+cryptsetup close verifyrecovery || fail "cannot close the recovery test volume"
 
 losetup -d "$LOOP"
 LOOP=""
