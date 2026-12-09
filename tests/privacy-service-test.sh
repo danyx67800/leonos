@@ -88,7 +88,13 @@ json_of | check 'import json,sys; assert json.load(sys.stdin)["accesses"] == []'
 call Record Files files "uint64 $now" >/dev/null
 json_of | check 'import json,sys; a=json.load(sys.stdin)["accesses"]; assert a[0]["app"]=="Files" and a[0]["allowed"] is False, a'
 
-# 7. State file exists, parses, and is private.
+# 7. Events are returned newest first even when recorded out of order.
+call Restore Files files >/dev/null
+call Record Files files "uint64 $((now - 120))" >/dev/null
+call Record Camera camera "uint64 $((now - 60))" >/dev/null
+json_of | check 'import json,sys; a=json.load(sys.stdin)["accesses"]; assert a[0]["app"]=="Camera" and a[1]["app"]=="Files", a'
+
+# 8. State file exists, parses, and is private.
 state="$XDG_STATE_HOME/leonos/privacy.json"
 [ -f "$state" ] || fail "missing state file $state"
 mode=$(stat -c %a "$state")

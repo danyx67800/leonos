@@ -112,7 +112,12 @@ bool PrivacyStore::record(const QString &app, const QString &kind, qint64 timest
         return false;
     }
 
-    m_accesses.prepend(PrivacyAccess{app, kind, timestamp});
+    m_accesses.append(PrivacyAccess{app, kind, timestamp});
+    // Sort by timestamp: events can arrive out of order (tests, imports).
+    std::sort(m_accesses.begin(), m_accesses.end(),
+              [](const PrivacyAccess &a, const PrivacyAccess &b) {
+                  return a.timestamp > b.timestamp;
+              });
     prune(now);
     return save();
 }
