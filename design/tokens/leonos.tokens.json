@@ -1,0 +1,96 @@
+{
+  "$comment": "LeonOS design tokens. Source of truth: docs/DESIGN.md sections 3-5. Mirror of leonos.tokens.css; both files must stay in sync. Checked by scripts/check-contrast.py (colours) and review (geometry).",
+  "color": {
+    "light": {
+      "surface-0": "#f4f3f0",
+      "surface-1": "#ffffff",
+      "surface-2": "#eceae5",
+      "surface-3": "#dddad2",
+      "text-primary": "#1b1c1e",
+      "text-secondary": "#55534e",
+      "text-disabled": "#86837c",
+      "accent": "#0b6e4f",
+      "accent-on": "#ffffff",
+      "accent-soft": "#d9ede4",
+      "border": "#c9c6bb",
+      "danger": "#b3261e",
+      "danger-soft": "#f9dcd8",
+      "warning": "#8a5a00",
+      "warning-soft": "#f5e3b8",
+      "focus-ring": "#0b6e4f",
+      "focus-ring-offset": "#ffffff"
+    },
+    "dark": {
+      "surface-0": "#17181a",
+      "surface-1": "#212226",
+      "surface-2": "#2a2b30",
+      "surface-3": "#3a3b41",
+      "text-primary": "#f2f1ed",
+      "text-secondary": "#b9b7b0",
+      "text-disabled": "#7a7871",
+      "accent": "#3ecf8e",
+      "accent-on": "#06281c",
+      "accent-soft": "#1b3a2d",
+      "border": "#45474e",
+      "danger": "#f2b8b5",
+      "danger-soft": "#45211e",
+      "warning": "#ffd28a",
+      "warning-soft": "#44360f",
+      "focus-ring": "#3ecf8e",
+      "focus-ring-offset": "#17181a"
+    },
+    "high-contrast": {
+      "surface-0": "#000000",
+      "surface-1": "#0a0a0a",
+      "surface-2": "#1a1a1a",
+      "surface-3": "#2e2e2e",
+      "text-primary": "#ffffff",
+      "text-secondary": "#e8e8e8",
+      "text-disabled": "#9a9a9a",
+      "accent": "#7dffc4",
+      "accent-on": "#000000",
+      "accent-soft": "#0d2b1e",
+      "border": "#e8e8e8",
+      "danger": "#ffb4ac",
+      "danger-soft": "#3a1210",
+      "warning": "#ffd28a",
+      "warning-soft": "#33270a",
+      "focus-ring": "#7dffc4",
+      "focus-ring-offset": "#000000"
+    }
+  },
+  "font": {
+    "sans": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace"
+  },
+  "text-size": {
+    "caption": "12px",
+    "body": "14px",
+    "title": "17px",
+    "display": "26px"
+  },
+  "space": {
+    "4": "4px",
+    "8": "8px",
+    "12": "12px",
+    "16": "16px",
+    "24": "24px",
+    "32": "32px",
+    "48": "48px"
+  },
+  "radius": {
+    "0": "0",
+    "1": "6px",
+    "2": "12px"
+  },
+  "shadow": {
+    "1": "0 1px 2px rgba(0, 0, 0, 0.08)",
+    "2": "0 8px 28px rgba(0, 0, 0, 0.18)"
+  },
+  "motion": {
+    "micro": "150ms",
+    "panel": "250ms",
+    "ease-out": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "ease-in": "cubic-bezier(0.5, 0, 0.75, 0)"
+  }
+}

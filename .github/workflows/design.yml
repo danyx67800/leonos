@@ -1,0 +1,74 @@
+name: Design
+
+# Phase 2 design-system gate: contrast (WCAG AA) + prototype screenshots
+# for the design review in docs/design-review.md. Screenshots are uploaded
+# as artifacts; the reviewer judges the images, not the code (DESIGN.md s.11).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "design/**"
+      - "scripts/check-contrast.py"
+      - "scripts/render-prototype.py"
+      - ".github/workflows/design.yml"
+      - "docs/DESIGN.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - "design/**"
+      - "scripts/check-contrast.py"
+      - "scripts/render-prototype.py"
+      - ".github/workflows/design.yml"
+      - "docs/DESIGN.md"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  contrast:
+    name: contrast
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: WCAG AA contrast gate
+        run: |
+          python3 scripts/check-contrast.py --json contrast-report.json
+          cat contrast-report.json
+      - name: Upload contrast report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: contrast-report
+          path: contrast-report.json
+          if-no-files-found: error
+          retention-days: 30
+
+  screenshots:
+    name: screenshots
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install headless Chromium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq chromium
+      - name: Validate assets
+        run: python3 scripts/render-prototype.py --check
+      - name: Render prototype screenshots (4 variants)
+        run: python3 scripts/render-prototype.py --out design/prototype/render
+      - name: Upload screenshots for design review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prototype-screenshots
+          path: design/prototype/render/*.png
+          if-no-files-found: error
+          retention-days: 30

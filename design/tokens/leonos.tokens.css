@@ -1,0 +1,104 @@
+/*
+ * LeonOS design tokens — source of truth: docs/DESIGN.md sections 3–6.
+ * Three themes: light (default), dark, high-contrast.
+ * Accent: forest green. No gradients, no glass except top bar + control panel.
+ */
+
+/* ---------- Light (default) ---------- */
+:root {
+  --color-surface-0: #f4f3f0;
+  --color-surface-1: #ffffff;
+  --color-surface-2: #eceae5;
+  --color-surface-3: #dddad2;
+  --color-text-primary: #1b1c1e;
+  --color-text-secondary: #55534e;
+  --color-text-disabled: #86837c;
+  --color-accent: #0b6e4f;
+  --color-accent-on: #ffffff;          /* text on accent fill */
+  --color-accent-soft: #d9ede4;        /* accent tint background */
+  --color-border: #c9c6bb;
+  --color-danger: #b3261e;
+  --color-danger-soft: #f9dcd8;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #f5e3b8;
+  --color-focus-ring: #0b6e4f;
+  --color-focus-ring-offset: #ffffff;
+
+  --font-sans: "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  --text-caption: 12px;
+  --text-body: 14px;
+  --text-title: 17px;
+  --text-display: 26px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --radius-0: 0;
+  --radius-1: 6px;
+  --radius-2: 12px;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --shadow-2: 0 8px 28px rgba(0, 0, 0, 0.18);
+
+  --motion-micro: 150ms;
+  --motion-panel: 250ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+}
+
+/* ---------- Dark ---------- */
+[data-theme="dark"] {
+  --color-surface-0: #17181a;
+  --color-surface-1: #212226;
+  --color-surface-2: #2a2b30;
+  --color-surface-3: #3a3b41;
+  --color-text-primary: #f2f1ed;
+  --color-text-secondary: #b9b7b0;
+  --color-text-disabled: #7a7871;
+  --color-accent: #3ecf8e;
+  --color-accent-on: #06281c;
+  --color-accent-soft: #1b3a2d;
+  --color-border: #45474e;
+  --color-danger: #f2b8b5;
+  --color-danger-soft: #45211e;
+  --color-warning: #ffd28a;
+  --color-warning-soft: #44360f;
+  --color-focus-ring: #3ecf8e;
+  --color-focus-ring-offset: #17181a;
+}
+
+/* ---------- High contrast ---------- */
+[data-theme="high-contrast"] {
+  --color-surface-0: #000000;
+  --color-surface-1: #0a0a0a;
+  --color-surface-2: #1a1a1a;
+  --color-surface-3: #2e2e2e;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #e8e8e8;
+  --color-text-disabled: #9a9a9a;
+  --color-accent: #7dffc4;
+  --color-accent-on: #000000;
+  --color-accent-soft: #0d2b1e;
+  --color-border: #e8e8e8;
+  --color-danger: #ffb4ac;
+  --color-danger-soft: #3a1210;
+  --color-warning: #ffd28a;
+  --color-warning-soft: #33270a;
+  --color-focus-ring: #7dffc4;
+  --color-focus-ring-offset: #000000;
+}
+
+/* Reduced motion: kill transforms, keep a short fade via token swap. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-micro: 0ms;
+    --motion-panel: 0ms;
+  }
+}

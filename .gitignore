@@ -25,3 +25,6 @@ dist/
 .freebuff/
 .DS_Store
 __pycache__/
+*.pyc
+# Generated renders (output of scripts/render-prototype.py)
+design/prototype/render/

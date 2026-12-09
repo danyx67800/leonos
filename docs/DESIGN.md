@@ -41,14 +41,14 @@ Neutri (scala di superficie, dal fondo agli elementi sollevati):
 | `--color-surface-3` (hover/bordo forte) | `#DDDAD2` | `#3A3B41` | `#2E2E2E` |
 | `--color-text-primary` | `#1B1C1E` | `#F2F1ED` | `#FFFFFF` |
 | `--color-text-secondary` | `#55534E` | `#B9B7B0` | `#E8E8E8` |
-| `--color-text-disabled` | `#9A978F` | `#6E6C66` | `#9A9A9A` |
+| `--color-text-disabled` | `#86837C` | `#7A7871` | `#9A9A9A` |
 | `--color-accent` (un solo accento) | `#0B6E4F` (verde bosco) | `#3ECF8E`→ da verificare AA su scuro, vedi nota | `#7DFFC4` |
 
-Nota accento: `#0B6E4F` su `#F4F3F0` ≈ 5.9:1 (AA per testo). Su scuro si usa un verde più chiaro; il valore esatto va **misurato** con uno script di contrasto e registrato in `docs/design-review.md` prima della Fase 2. Non dichiarare AA senza misura.
+Nota accento: `#0B6E4F` su `#F4F3F0` = 5.64:1, su `#FFFFFF` = 6.25:1 (AA per testo, misurato). Su scuro `#3ECF8E` = 8.90:1 su `#17181A`, 7.96:1 su `#212226`. Valori misurati in Fase 2 con `scripts/check-contrast.py` (57/57 coppie PASS, inclusi stati danger/warning e anello di focus ≥3:1). Il testo disabilitato è esente da AA per WCAG ma tenuto ≥3:1 per leggibilità; in Fase 2 è stato scurito (chiaro `#86837C`, scuro `#7A7871`) per rispettare quel minimo. Non dichiarare AA senza misura.
 
 Errori/attenzione (non sono accenti decorativi, solo stati): `--color-danger #B3261E` (chiaro) / `#F2B8B5` (scuro); `--color-warning #8A5A00` / `#FFD28A`. Usati solo per stati reali.
 
-Verifica richiesta prima di chiudere la Fase 2: script che calcoli i rapporti per ogni coppia testo/superficie e fallisca sotto AA.
+Verifica (implementata in Fase 2): `scripts/check-contrast.py` calcola i rapporti per ogni coppia testo/superficie dei tre temi e fallisce sotto AA. Gira in CI (job `contrast`).
 
 ## 4. Tipografia
 

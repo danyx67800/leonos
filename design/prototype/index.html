@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LeonOS — Phase 2 prototype (static)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Static prototype for Phase 2 design review (docs/DESIGN.md section 11).
+  No JavaScript. Theme is set by the data-theme attribute on <html>;
+  the screenshot script renders light / dark / high-contrast variants.
+  Components shown: Barra superiore (glass), Dock, Centro di controllo,
+  Pannello privacy, Notifiche, Ricerca, Impostazioni, plus core controls
+  and the Leon Icons specimen. Text scale variant: ?scale=150.
+-->
+<link rel="stylesheet" href="../tokens/leonos.tokens.css">
+<style>
+  @font-face {
+    font-family: "IBM Plex Sans";
+    src: url("../fonts/IBMPlexSans/IBMPlexSans[wdth,wght].ttf") format("truetype-variations");
+    font-weight: 100 700;
+  }
+  @font-face {
+    font-family: "IBM Plex Mono";
+    src: url("../fonts/IBMPlexMono/IBMPlexMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: "IBM Plex Mono";
+    src: url("../fonts/IBMPlexMono/IBMPlexMono-SemiBold.ttf") format("truetype");
+    font-weight: 600;
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: var(--text-body); }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.45;
+    color: var(--color-text-primary);
+    background: var(--color-surface-0);
+  }
+  .stage {
+    min-height: 100vh;
+    padding: var(--space-8);
+    background-image: url("../wallpapers/dune-paper.svg");
+    background-size: cover;
+    background-position: center;
+  }
+  [data-theme="dark"] .stage { background-image: url("../wallpapers/forest-night.svg"); }
+  [data-theme="high-contrast"] .stage { background-image: url("../wallpapers/ridge.svg"); }
+
+  /* --- Barra superiore: the only glass surface besides the control panel.
+         Prototype uses a translucent token colour + blur filter; the real
+         shell uses compositor blur (docs/DESIGN.md section 6). --- */
+  .topbar {
+    position: sticky; top: var(--space-4);
+    display: flex; align-items: center; gap: var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-2);
+    box-shadow: var(--shadow-1);
+    background: color-mix(in srgb, var(--color-surface-1) 78%, transparent);
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    color: var(--color-text-primary);
+  }
+  .topbar .appname { font-weight: 600; }
+  .topbar .spacer { flex: 1; }
+  .topbar .item { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .topbar .clock { font-family: var(--font-mono); font-size: var(--text-body); }
+  .privacy-dot {
+    display: inline-flex; align-items: center; gap: var(--space-1);
+    color: var(--color-accent); font-size: var(--text-caption); font-weight: 600;
+  }
+
+  /* --- Layout of prototype sheets --- */
+  .sheet {
+    margin: var(--space-6) auto 0;
+    max-width: 1080px;
+    background: var(--color-surface-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2);
+    box-shadow: var(--shadow-2);
+    padding: var(--space-6);
+  }
+  .sheet h1 { font-size: var(--text-display); margin: 0 0 var(--space-1); font-weight: 600; }
+  .sheet h2 { font-size: var(--text-title); margin: var(--space-6) 0 var(--space-3); font-weight: 600; }
+  .sheet p.lead { color: var(--color-text-secondary); margin: 0 0 var(--space-4); max-width: 62ch; }
+  .grid { display: grid; gap: var(--space-4); }
+  .grid.two { grid-template-columns: 1fr 1fr; }
+  .grid.three { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 900px) { .grid.two, .grid.three { grid-template-columns: 1fr; } }
+  .note { font-size: var(--text-caption); color: var(--color-text-secondary); }
+
+  /* --- Controls (docs/DESIGN.md section 5 radii, section 8 motion) --- */
+  button, .btn {
+    font: inherit; font-size: var(--text-body);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-1);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-1);
+    color: var(--color-text-primary);
+    cursor: pointer;
+  }
+  button:hover, .btn:hover { background: var(--color-surface-2); }
+  button:active { background: var(--color-surface-3); }
+  .btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-on); }
+  .btn-primary:hover { background: var(--color-accent); filter: brightness(1.08); }
+  .btn-danger { background: var(--color-danger-soft); border-color: var(--color-danger); color: var(--color-text-primary); }
+  .btn[disabled], button[disabled] { color: var(--color-text-disabled); background: var(--color-surface-2); border-color: var(--color-border); cursor: not-allowed; }
+  :focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+  input[type="text"], input[type="search"], select {
+    font: inherit; padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border); border-radius: var(--radius-1);
+    background: var(--color-surface-1); color: var(--color-text-primary);
+  }
+  input::placeholder { color: var(--color-text-secondary); }
+
+  .switch { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); }
+  .switch .track {
+    width: 44px; height: 24px; border-radius: 12px;
+    background: var(--color-surface-3); border: 1px solid var(--color-border);
+    position: relative; flex: none;
+  }
+  .switch .thumb {
+    position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--color-surface-1);
+    box-shadow: var(--shadow-1);
+  }
+  .switch.on .track { background: var(--color-accent); border-color: var(--color-accent); }
+  .switch.on .thumb { left: 22px; }
+  .switch[aria-disabled="true"] { color: var(--color-text-disabled); }
+
+  .slider { -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+    border-radius: 2px; background: var(--color-surface-3); }
+  .slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--color-surface-1); border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-1);
+  }
+  .slider::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--color-surface-1); border: 1px solid var(--color-border);
+  }
+
+  .chip { display: inline-flex; align-items: center; gap: var(--space-1);
+    padding: var(--space-1) var(--space-2); border-radius: var(--radius-1);
+    background: var(--color-surface-2); font-size: var(--text-caption); }
+  .chip.accent { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+  .chip.danger { background: var(--color-danger-soft); }
+  .chip.warning { background: var(--color-warning-soft); }
+
+  /* --- Centro di controllo (second glass surface, per docs/DESIGN.md) --- */
+  .panel {
+    background: color-mix(in srgb, var(--color-surface-1) 84%, transparent);
+    backdrop-filter: blur(22px) saturate(1.25);
+    -webkit-backdrop-filter: blur(22px) saturate(1.25);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2);
+    box-shadow: var(--shadow-2);
+    padding: var(--space-4);
+  }
+  .toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+  .toggle {
+    display: flex; align-items: center; gap: var(--space-3);
+    padding: var(--space-3); border-radius: var(--radius-1);
+    background: var(--color-surface-2);
+  }
+  .toggle .label { font-size: var(--text-body); }
+  .toggle .sub { font-size: var(--text-caption); color: var(--color-text-secondary); }
+  .toggle.on { background: var(--color-accent-soft); }
+
+  /* --- Pannello privacy (identity component) --- */
+  .privacy-row {
+    display: flex; align-items: center; gap: var(--space-3);
+    padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border);
+  }
+  .privacy-row:last-child { border-bottom: 0; }
+  .privacy-row .grow { flex: 1; }
+  .privacy-row .when { font-size: var(--text-caption); color: var(--color-text-secondary); font-family: var(--font-mono); }
+
+  /* --- Notifiche --- */
+  .notif { padding: var(--space-3); border: 1px solid var(--color-border);
+    border-radius: var(--radius-1); background: var(--color-surface-1); }
+  .notif .title { font-weight: 600; }
+  .notif .time { font-size: var(--text-caption); color: var(--color-text-secondary); font-family: var(--font-mono); }
+
+  /* --- Ricerca overlay --- */
+  .searchbox { padding: var(--space-4); border-radius: var(--radius-2);
+    background: var(--color-surface-1); border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-2); }
+  .searchbox input[type="search"] { width: 100%; font-size: var(--text-title); padding: var(--space-3); }
+  .results h3 { font-size: var(--text-caption); text-transform: uppercase; letter-spacing: .06em;
+    color: var(--color-text-secondary); margin: var(--space-4) 0 var(--space-2); }
+  .result { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-1); }
+  .result.active { background: var(--color-accent-soft); }
+
+  /* --- Impostazioni sidebar --- */
+  .settings { display: grid; grid-template-columns: 220px 1fr; gap: var(--space-6); }
+  .side { display: flex; flex-direction: column; gap: var(--space-1); }
+  .side a { padding: var(--space-2) var(--space-3); border-radius: var(--radius-1);
+    color: var(--color-text-primary); text-decoration: none; }
+  .side a.active { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+  .side a:hover { background: var(--color-surface-2); }
+  .setting-row { display: flex; align-items: center; gap: var(--space-3);
+    padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+  .setting-row .grow { flex: 1; }
+
+  /* --- Dock --- */
+  .dockwrap { display: flex; justify-content: center; padding: var(--space-4) 0 var(--space-2); }
+  .dock {
+    display: flex; gap: var(--space-2); padding: var(--space-2);
+    background: color-mix(in srgb, var(--color-surface-1) 82%, transparent);
+    border: 1px solid var(--color-border); border-radius: var(--radius-2);
+    box-shadow: var(--shadow-1);
+  }
+  .dock .tile { width: 48px; height: 48px; border-radius: var(--radius-1);
+    background: var(--color-surface-2); display: flex; align-items: center; justify-content: center;
+    position: relative; color: var(--color-text-primary); }
+  .dock .tile.active::after {
+    content: ""; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
+    width: 4px; height: 4px; border-radius: 50%; background: var(--color-accent);
+  }
+
+  /* --- Icon specimen --- */
+  .specimen { display: grid; grid-template-columns: repeat(8, 1fr); gap: var(--space-3); }
+  .specimen figure { margin: 0; text-align: center; }
+  .specimen figcaption { font-size: var(--text-caption); color: var(--color-text-secondary); margin-top: var(--space-1); }
+  .specimen svg { width: 28px; height: 28px; }
+
+  svg.ic { width: 20px; height: 20px; flex: none; }
+  svg.ic.sm { width: 16px; height: 16px; }
+  svg.ic.lg { width: 24px; height: 24px; }
+
+  code.mono, .mono { font-family: var(--font-mono); }
+  .danger-text { color: var(--color-danger); }
+  .warning-text { color: var(--color-warning); }
+  .accent-text { color: var(--color-accent); }
+
+  /* Text scale variant (?scale=150): root font-size multiplier from the
+     screenshot script (it sets html[data-scale] font-size via a query
+     param handled at render time; here we support it natively). */
+  html[data-scale="150"] { font-size: calc(var(--text-body) * 1.5); }
+  html[data-scale="150"] .sheet { max-width: 1180px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Icons are inlined by the screenshot builder from leon-icons.svg;
+         placeholders below are replaced at build time. -->
+  </defs>
+</svg>
+
+<div class="stage">
+
+  <!-- ===== Barra superiore (glass) ===== -->
+  <header class="topbar" aria-label="Top bar prototype">
+    <span class="appname">LeonOS</span>
+    <span class="item"><svg class="ic sm"><use href="#icon-folder"/></svg> Files</span>
+    <span class="spacer"></span>
+    <span class="privacy-dot" title="Camera in use">
+      <svg class="ic sm"><use href="#icon-camera"/></svg> Camera in use
+    </span>
+    <span class="item"><svg class="ic"><use href="#icon-wifi"/></svg></span>
+    <span class="item"><svg class="ic"><use href="#icon-battery"/></svg> 82%</span>
+    <span class="item"><svg class="ic"><use href="#icon-moon"/></svg></span>
+    <span class="clock">09:41</span>
+  </header>
+
+  <!-- ===== Sheet 1: main components ===== -->
+  <section class="sheet" aria-label="Core components">
+    <h1>LeonOS desktop — core components</h1>
+    <p class="lead">Static Phase 2 prototype. One accent (forest green). Glass only on the top bar and the control panel. Every radius is 0, 6 or 12px. Every space is on the 4px scale.</p>
+
+    <h2>Centro di controllo</h2>
+    <div class="panel" role="group" aria-label="Control centre">
+      <div class="toggle-grid">
+        <div class="toggle on">
+          <svg class="ic lg"><use href="#icon-wifi"/></svg>
+          <div><div class="label">Wi‑Fi</div><div class="sub">HomeNet — connected</div></div>
+        </div>
+        <div class="toggle">
+          <svg class="ic lg"><use href="#icon-bluetooth"/></svg>
+          <div><div class="label">Bluetooth</div><div class="sub">Off</div></div>
+        </div>
+        <div class="toggle">
+          <svg class="ic lg"><use href="#icon-volume"/></svg>
+          <div><div class="label">Sound</div><div class="sub">Output 65%</div></div>
+        </div>
+        <div class="toggle on">
+          <svg class="ic lg"><use href="#icon-moon"/></svg>
+          <div><div class="label">Do not disturb</div><div class="sub">Until 08:00</div></div>
+        </div>
+      </div>
+      <div style="margin-top:var(--space-4)">
+        <label for="bright">Brightness</label>
+        <input class="slider" id="bright" type="range" min="0" max="100" value="70">
+        <div class="note">Privacy state: no app used the camera in the last hour.</div>
+      </div>
+    </div>
+
+    <h2>Pannello privacy</h2>
+    <p class="lead">Apps that used camera, microphone, location or files in the last 7 days. Revoke with one switch. This is the identity component — maximum care in design.</p>
+    <div>
+      <div class="privacy-row">
+        <svg class="ic lg"><use href="#icon-camera"/></svg>
+        <div class="grow"><div>Notes — camera</div><div class="note">Used for a scan</div></div>
+        <span class="when">today 09:12</span>
+        <span class="switch on"><span class="track"><span class="thumb"></span></span></span>
+      </div>
+      <div class="privacy-row">
+        <svg class="ic lg"><use href="#icon-mic"/></svg>
+        <div class="grow"><div>Voice — microphone</div><div class="note">Dictation</div></div>
+        <span class="when">today 08:47</span>
+        <span class="switch on"><span class="track"><span class="thumb"></span></span></span>
+      </div>
+      <div class="privacy-row">
+        <svg class="ic lg"><use href="#icon-location"/></svg>
+        <div class="grow"><div>Maps — location</div><div class="note">While the app is open</div></div>
+        <span class="when">yesterday 18:20</span>
+        <span class="switch"><span class="track"><span class="thumb"></span></span></span>
+      </div>
+      <div class="privacy-row">
+        <svg class="ic lg"><use href="#icon-globe"/></svg>
+        <div class="grow"><div>Browser — files</div><div class="note">Downloads folder</div></div>
+        <span class="when">2 days ago</span>
+        <span class="switch on"><span class="track"><span class="thumb"></span></span></span>
+      </div>
+    </div>
+
+    <h2>Notifiche</h2>
+    <div class="grid two">
+      <div class="notif">
+        <div class="title">Update ready</div>
+        <div>LeonOS 0.2 is downloaded. Restart when you choose; nothing restarts on its own.</div>
+        <div class="time">10:02</div>
+      </div>
+      <div class="notif">
+        <div class="title">Camera in use</div>
+        <div>Notes is using the camera. Open the Privacy panel to revoke access.</div>
+        <div class="time">09:12</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Sheet 2: Ricerca + Impostazioni ===== -->
+  <section class="sheet" aria-label="Search and settings">
+    <h2>Ricerca</h2>
+    <div class="searchbox">
+      <input type="search" value="pri" aria-label="Search">
+      <div class="results">
+        <h3>Apps</h3>
+        <div class="result active"><svg class="ic"><use href="#icon-shield"/></svg><span>Privacy</span><span class="chip accent">Settings</span></div>
+        <div class="result"><svg class="ic"><use href="#icon-terminal"/></svg><span>Terminal</span></div>
+        <h3>Settings</h3>
+        <div class="result"><svg class="ic"><use href="#icon-lock"/></svg><span>Privacy and security</span></div>
+        <div class="result"><svg class="ic"><use href="#icon-folder"/></svg><span>Files — Documents/priv…</span></div>
+      </div>
+      <p class="note">No ads. No web results by default.</p>
+    </div>
+
+    <h2>Impostazioni</h2>
+    <div class="settings">
+      <nav class="side" aria-label="Settings">
+        <a href="#" class="active">Privacy and security</a>
+        <a href="#">Network</a>
+        <a href="#">Sound</a>
+        <a href="#">Display</a>
+        <a href="#">Updates</a>
+      </nav>
+      <div>
+        <div class="setting-row">
+          <div class="grow"><div>Camera access</div><div class="note">Ask each time</div></div>
+          <span class="chip accent">On</span>
+        </div>
+        <div class="setting-row">
+          <div class="grow"><div>Microphone access</div><div class="note">Ask each time</div></div>
+          <span class="chip accent">On</span>
+        </div>
+        <div class="setting-row">
+          <div class="grow"><div>Location</div><div class="note">Off for new apps</div></div>
+          <span class="chip warning">Review</span>
+        </div>
+        <div class="setting-row">
+          <div class="grow"><div class="danger-text">Remove all app permissions</div><div class="note">Reset to ask-each-time everywhere</div></div>
+          <button class="btn-danger" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Sheet 3: controls, states, type, icons ===== -->
+  <section class="sheet" aria-label="Controls and specimen">
+    <h2>Controls and states</h2>
+    <div class="grid two">
+      <div>
+        <p>
+          <button class="btn-primary" type="button">Primary action</button>
+          <button type="button">Secondary</button>
+          <button type="button" disabled>Disabled</button>
+        </p>
+        <p>
+          <input type="text" placeholder="Text field" aria-label="Text field">
+          <input type="search" placeholder="Search" aria-label="Search field">
+        </p>
+        <p>
+          <span class="switch on"><span class="track"><span class="thumb"></span></span> Wi‑Fi on</span>
+          <span class="switch"><span class="track"><span class="thumb"></span></span> Bluetooth off</span>
+          <span class="switch" aria-disabled="true"><span class="track"><span class="thumb"></span></span> Disabled</span>
+        </p>
+      </div>
+      <div>
+        <p>
+          <span class="chip">Default chip</span>
+          <span class="chip accent">Accent</span>
+          <span class="chip danger">Danger state</span>
+          <span class="chip warning">Warning state</span>
+        </p>
+        <p class="note">Danger and warning are states only — never decoration. One accent everywhere.</p>
+        <p><span class="accent-text">Accent text</span> · <span class="danger-text">Danger text</span> · <span class="warning-text">Warning text</span></p>
+        <p class="mono">mono: /var/log/leonos — 26px display / 17px title / 14px body / 12px caption</p>
+      </div>
+    </div>
+
+    <h2>Dock</h2>
+    <div class="dockwrap">
+      <div class="dock" role="toolbar" aria-label="Dock prototype">
+        <span class="tile"><svg class="ic lg"><use href="#icon-apps"/></svg></span>
+        <span class="tile active"><svg class="ic lg"><use href="#icon-folder"/></svg></span>
+        <span class="tile"><svg class="ic lg"><use href="#icon-globe"/></svg></span>
+        <span class="tile"><svg class="ic lg"><use href="#icon-mail"/></svg></span>
+        <span class="tile"><svg class="ic lg"><use href="#icon-doc"/></svg></span>
+        <span class="tile"><svg class="ic lg"><use href="#icon-terminal"/></svg></span>
+        <span class="tile"><svg class="ic lg"><use href="#icon-gear"/></svg></span>
+      </div>
+    </div>
+
+    <h2>Type scale</h2>
+    <p style="font-size:var(--text-display);margin:0">Display 26px — first run, Ricerca</p>
+    <p style="font-size:var(--text-title);margin:var(--space-1) 0 0">Title 17px — Settings page titles</p>
+    <p style="font-size:var(--text-body);margin:var(--space-1) 0 0">Body 14px — standard UI text</p>
+    <p style="font-size:var(--text-caption);margin:var(--space-1) 0 0" class="note">Caption 12px — secondary labels, state</p>
+
+    <h2>Leon Icons specimen (24px grid, 1.5px stroke)</h2>
+    <div class="specimen">
+      <figure><svg><use href="#icon-wifi"/></svg><figcaption>wifi</figcaption></figure>
+      <figure><svg><use href="#icon-bluetooth"/></svg><figcaption>bluetooth</figcaption></figure>
+      <figure><svg><use href="#icon-volume"/></svg><figcaption>volume</figcaption></figure>
+      <figure><svg><use href="#icon-brightness"/></svg><figcaption>brightness</figcaption></figure>
+      <figure><svg><use href="#icon-battery"/></svg><figcaption>battery</figcaption></figure>
+      <figure><svg><use href="#icon-moon"/></svg><figcaption>moon</figcaption></figure>
+      <figure><svg><use href="#icon-shield"/></svg><figcaption>shield</figcaption></figure>
+      <figure><svg><use href="#icon-lock"/></svg><figcaption>lock</figcaption></figure>
+      <figure><svg><use href="#icon-camera"/></svg><figcaption>camera</figcaption></figure>
+      <figure><svg><use href="#icon-mic"/></svg><figcaption>mic</figcaption></figure>
+      <figure><svg><use href="#icon-bell"/></svg><figcaption>bell</figcaption></figure>
+      <figure><svg><use href="#icon-search"/></svg><figcaption>search</figcaption></figure>
+      <figure><svg><use href="#icon-gear"/></svg><figcaption>gear</figcaption></figure>
+      <figure><svg><use href="#icon-folder"/></svg><figcaption>folder</figcaption></figure>
+      <figure><svg><use href="#icon-doc"/></svg><figcaption>doc</figcaption></figure>
+      <figure><svg><use href="#icon-apps"/></svg><figcaption>apps</figcaption></figure>
+      <figure><svg><use href="#icon-terminal"/></svg><figcaption>terminal</figcaption></figure>
+      <figure><svg><use href="#icon-power"/></svg><figcaption>power</figcaption></figure>
+      <figure><svg><use href="#icon-close"/></svg><figcaption>close</figcaption></figure>
+      <figure><svg><use href="#icon-minimize"/></svg><figcaption>minimize</figcaption></figure>
+      <figure><svg><use href="#icon-maximize"/></svg><figcaption>maximize</figcaption></figure>
+      <figure><svg><use href="#icon-chev-down"/></svg><figcaption>chev-down</figcaption></figure>
+      <figure><svg><use href="#icon-chev-right"/></svg><figcaption>chev-right</figcaption></figure>
+      <figure><svg><use href="#icon-check"/></svg><figcaption>check</figcaption></figure>
+      <figure><svg><use href="#icon-dot"/></svg><figcaption>dot</figcaption></figure>
+      <figure><svg><use href="#icon-clock"/></svg><figcaption>clock</figcaption></figure>
+      <figure><svg><use href="#icon-update"/></svg><figcaption>update</figcaption></figure>
+      <figure><svg><use href="#icon-eye-off"/></svg><figcaption>eye-off</figcaption></figure>
+      <figure><svg><use href="#icon-trash"/></svg><figcaption>trash</figcaption></figure>
+      <figure><svg><use href="#icon-globe"/></svg><figcaption>globe</figcaption></figure>
+      <figure><svg><use href="#icon-mail"/></svg><figcaption>mail</figcaption></figure>
+      <figure><svg><use href="#icon-location"/></svg><figcaption>location</figcaption></figure>
+    </div>
+    <p class="note">Hand-drawn for LeonOS, GPL-3.0. Register: <span class="mono">design/icons/README.md</span>.</p>
+  </section>
+
+</div>
+</body>
+</html>

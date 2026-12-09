@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Leon Icons — hand-drawn for LeonOS (Phase 2). Licence: GPL-3.0 (repo).
+  Grid 24x24, stroke 1.5px, stroke-only, inherit currentColor.
+  Optical alignment: circles 20px box, squares 18px, lines at 12px centre.
+  Origin/licence register: design/icons/README.md
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <g id="icon-wifi" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 10.2a10.5 10.5 0 0 1 14 0"/>
+      <path d="M8.1 13.4a6 6 0 0 1 7.8 0"/>
+      <path d="M11 16.5a1.8 1.8 0 0 1 2 0"/>
+      <path d="M12 19.6h.01"/>
+    </g>
+    <g id="icon-bluetooth" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7.2 8.4 16.8 16l-4.5 3.6V4.4L16.8 8"/>
+      <path d="M12.3 4.4v15.2"/>
+      <path d="M7.2 8.4l4.9 4-4.9 4"/>
+    </g>
+    <g id="icon-volume" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9.8v4.4h3.2L12 18.6V5.4L7.2 9.8H4z"/>
+      <path d="M15.4 9.4a4.2 4.2 0 0 1 0 5.2"/>
+      <path d="M18 7.2a7.4 7.4 0 0 1 0 9.6"/>
+    </g>
+    <g id="icon-brightness" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3.6"/>
+      <path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/>
+    </g>
+    <g id="icon-battery" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2.6" y="8" width="16.5" height="8" rx="2"/>
+      <path d="M21.4 11v2"/>
+      <rect x="4.4" y="9.8" width="9.5" height="4.4" rx="1" fill="currentColor" stroke="none"/>
+    </g>
+    <g id="icon-moon" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 14.8A8.4 8.4 0 1 1 9.2 4 6.6 6.6 0 0 0 20 14.8z"/>
+    </g>
+    <g id="icon-shield" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3.2 5 5.6v5.2c0 4.4 2.9 7.6 7 9 4.1-1.4 7-4.6 7-9V5.6L12 3.2z"/>
+      <path d="M9.4 11.8l2 2 3.4-3.8"/>
+    </g>
+    <g id="icon-lock" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5.2" y="10.4" width="13.6" height="9.4" rx="1.8"/>
+      <path d="M8.4 10.4V7.8a3.6 3.6 0 0 1 7.2 0v2.6"/>
+      <path d="M12 14.2v2.2"/>
+    </g>
+    <g id="icon-camera" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="7.4" width="18" height="12.2" rx="2"/>
+      <circle cx="12" cy="13.5" r="3.4"/>
+      <path d="M8.4 7.4 10 4.8h4l1.6 2.6"/>
+    </g>
+    <g id="icon-mic" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="3" width="6" height="11" rx="3"/>
+      <path d="M5.8 11a6.2 6.2 0 0 0 12.4 0"/>
+      <path d="M12 17.2v3.4M8.6 20.8h6.8"/>
+    </g>
+    <g id="icon-bell" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 16.6h12l-1.2-1.8V10a4.8 4.8 0 0 0-9.6 0v4.8L6 16.6z"/>
+      <path d="M10.2 19.4a1.9 1.9 0 0 0 3.6 0"/>
+    </g>
+    <g id="icon-search" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10.8" cy="10.8" r="6.4"/>
+      <path d="M15.6 15.6 20.4 20.4"/>
+    </g>
+    <g id="icon-gear" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3.2"/>
+      <path d="M12 2.9v2.7M12 18.4v2.7M2.9 12h2.7M18.4 12h2.7M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M18.4 5.6l-1.9 1.9M7.5 16.5l-1.9 1.9"/>
+    </g>
+    <g id="icon-folder" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.4 6.2a1.4 1.4 0 0 1 1.4-1.4h4l1.8 2.4h8.6a1.4 1.4 0 0 1 1.4 1.4v9a1.4 1.4 0 0 1-1.4 1.4H4.8a1.4 1.4 0 0 1-1.4-1.4V6.2z"/>
+    </g>
+    <g id="icon-doc" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3.6h8L18.4 8v12.4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.6a1 1 0 0 1 1-1z"/>
+      <path d="M14 3.6V8h4.4"/>
+      <path d="M8.4 13h7.2M8.4 16.2h7.2"/>
+    </g>
+    <g id="icon-apps" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.4" height="6.4" rx="1.4"/>
+      <rect x="13.6" y="4" width="6.4" height="6.4" rx="1.4"/>
+      <rect x="4" y="13.6" width="6.4" height="6.4" rx="1.4"/>
+      <rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.4"/>
+    </g>
+    <g id="icon-terminal" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4.6" width="18" height="14.8" rx="2"/>
+      <path d="M7 9.4l3.4 2.6L7 14.6"/>
+      <path d="M12.6 14.8h4.2"/>
+    </g>
+    <g id="icon-power" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v7"/>
+      <path d="M6.4 6.4a7.6 7.6 0 1 0 11.2 0"/>
+    </g>
+    <g id="icon-close" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 6l12 12M18 6L6 18"/>
+    </g>
+    <g id="icon-minimize" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12h14"/>
+    </g>
+    <g id="icon-maximize" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5" y="5" width="14" height="14" rx="1.6"/>
+    </g>
+    <g id="icon-chev-down" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5.5 9.5 12 16l6.5-6.5"/>
+    </g>
+    <g id="icon-chev-right" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9.5 5.5 16 12l-6.5 6.5"/>
+    </g>
+    <g id="icon-check" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.6 12.6l4.8 4.8 9.9-10.4"/>
+    </g>
+    <g id="icon-dot" fill="currentColor" stroke="none">
+      <circle cx="12" cy="12" r="3.2"/>
+    </g>
+    <g id="icon-clock" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.2"/>
+      <path d="M12 7.6V12l3 1.8"/>
+    </g>
+    <g id="icon-update" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.2"/>
+      <path d="M19.2 3.8v4h-4"/>
+    </g>
+    <g id="icon-eye-off" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 4l16 16"/>
+      <path d="M9.9 6.2A9.6 9.6 0 0 1 12 6c4 0 7.4 2.8 9 6a11.8 11.8 0 0 1-3.2 3.6"/>
+      <path d="M6.2 8.4A11.4 11.4 0 0 0 3 12c1.6 3.2 5 6 9 6 1.5 0 2.9-.4 4.1-1"/>
+      <path d="M14.6 9.4a3.4 3.4 0 0 1-4 4"/>
+    </g>
+    <g id="icon-trash" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.4 6.4h15.2"/>
+      <path d="M9.4 6.4V4.4h5.2v2"/>
+      <path d="M6.4 6.4l.8 12.4a1 1 0 0 0 1 .9h7.6a1 1 0 0 0 1-.9l.8-12.4"/>
+      <path d="M10 10.4v5.4M14 10.4v5.4"/>
+    </g>
+    <g id="icon-globe" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.4"/>
+      <path d="M3.6 12h16.8"/>
+      <path d="M12 3.6c2.4 2.3 3.6 5.1 3.6 8.4s-1.2 6.1-3.6 8.4c-2.4-2.3-3.6-5.1-3.6-8.4s1.2-6.1 3.6-8.4z"/>
+    </g>
+    <g id="icon-mail" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="5.4" width="18" height="13.2" rx="1.8"/>
+      <path d="M4 7.4 12 13l8-5.6"/>
+    </g>
+    <g id="icon-location" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 21s6.6-5.4 6.6-10.4A6.6 6.6 0 0 0 12 4a6.6 6.6 0 0 0-6.6 6.6C5.4 15.6 12 21 12 21z"/>
+      <circle cx="12" cy="10.6" r="2.4"/>
+    </g>
+  </defs>
+</svg>
