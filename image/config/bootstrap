@@ -1,1 +1,3 @@
-trixie
+# live-build bootstrap config (shell variables, sourced by lb_config)
+LB_DISTRIBUTION="trixie"
+LB_PARENT_DISTRIBUTION="trixie"
