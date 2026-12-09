@@ -405,6 +405,11 @@ class Installer:
             raise InstallError(
                 "rootfs has no kernel in /boot; the payload must include linux-image-*"
             )
+        # useradd/passwd and the bootloader tools need a live /dev, /proc
+        # and /sys inside the chroot. Mount them once, here, and keep them
+        # until cleanup.
+        for directory in ("dev", "proc", "sys", "run"):
+            self.mount("/" + directory, os.path.join(self.root, directory), rbind=True)
 
     def system_files(self):
         self.step("Writing fstab, crypttab, hostname and hardening")
@@ -494,9 +499,6 @@ GRUB_DISABLE_LINUX_UUID=true
 
     def boot_setup(self):
         self.step("Building initramfs and installing GRUB")
-        for directory in ("dev", "proc", "sys", "run"):
-            self.mount("/" + directory, os.path.join(self.root, directory), rbind=True)
-
         arch = self.chroot("dpkg", "--print-architecture").stdout.strip()
         grub_target = GRUB_TARGETS.get(arch)
         if not grub_target:

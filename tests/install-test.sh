@@ -38,19 +38,21 @@ cleanup() {
     cryptsetup close verifyroot 2>/dev/null
     cryptsetup close verifyrecovery 2>/dev/null
     [ -n "$LOOP" ] && losetup -d "$LOOP" 2>/dev/null
+    [ -f "$WORK/debootstrap.log" ] && tail -n 40 "$WORK/debootstrap.log" >&2
+    [ -f "$LOG" ] && tail -n 40 "$LOG" >&2
     rm -rf "$WORK"
 }
 trap cleanup EXIT
 
 echo "install-test: building a Debian trixie rootfs for $ARCH (debootstrap in container)"
 mkdir -p "$ROOTFS"
-docker run --rm -v "$ROOTFS:/rootfs" debian:trixie bash -euc "
+docker run --rm --privileged -v "$ROOTFS:/rootfs" debian:trixie bash -euc "
     apt-get update -qq
     apt-get install -y -qq debootstrap
     debootstrap --arch=$ARCH --variant=minbase \
       --include=systemd-sysv,initramfs-tools,cryptsetup-initramfs,linux-image-$KERNEL,grub-efi-$GRUB,btrfs-progs,sudo \
       trixie /rootfs http://deb.debian.org/debian
-"
+" 2>&1 | tee "$WORK/debootstrap.log"
 
 printf '%s' 'leonos-test-pass' > "$PASS"
 chmod 600 "$PASS"
