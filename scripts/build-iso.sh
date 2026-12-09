@@ -42,6 +42,7 @@ lb config \
     --iso-application "LeonOS" \
     --iso-volume "LeonOS" \
     --bootloader grub \
+    --initramfs live-boot \
     --linux-flavours "$LB_FLAVOUR" \
     --linux-packages linux-image \
     --apt-recommends false \
