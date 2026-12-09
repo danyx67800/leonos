@@ -7,17 +7,21 @@ privacy, installation and updates.
 **No telemetry by default.** No analytics, no remote crash reporting, no "phone-home"
 network calls unless you explicitly opt in.
 
-> Status: **Phase 6 — installer backend + UI prototype (verified 2026-12-09,
-> installer run `48396816758`).** Phases 1–5 are closed: minimal bootable
-> Trixie ISO, design system, Smithay compositor + QML shell, interactive bar,
-> Dock and privacy panel, privacy service + Settings. Phase 6 adds the real
-> installer backend (`installer/leon-install`: GPT, LUKS2 with recovery key,
-> btrfs `@`/`@home`, user, GRUB removable EFI) — CI installs into a disk image
-> on amd64 and arm64, verifies the result, and boots the installed amd64 disk
-> in QEMU/OVMF to a login prompt — plus a navigable installer UI prototype
-> (Disk / Account / Confirm, not yet wired to the backend). The live ISO with
-> the installer UI, real disk detection, Secure Boot and TPM are not done yet.
-> Bare-metal DRM, an interactive session and real hardware remain unverified.
+> Status: **Phase 7 — signed OTA updater (verified 2026-12-09, updater run
+> `48412110786`, lint run `48412110808`).** Phases 1–6 are closed: minimal
+> bootable Trixie ISO, design system, Smithay compositor + QML shell,
+> interactive bar, Dock and privacy panel, privacy service + Settings, installer
+> backend + UI prototype. Phase 7 adds `services/leon-updater`: a signed
+> per-architecture manifest (minisign/ed25519, verified before it is read),
+> payload download with resume and SHA-256 check, btrfs pre-update snapshot,
+> explicit rollback, local boot counting, and a release workflow that builds
+> and signs payloads from `v*` tags — tested with a local HTTP server on amd64
+> and arm64. The Settings Updates page is not wired to the client yet, the
+> beta channel is not published, GRUB boot counting is not hooked up, and a
+> release tag has not been cut (no production signing key yet). The live ISO
+> with the installer UI, real disk detection, Secure Boot and TPM are not done
+> yet. Bare-metal DRM, an interactive session and real hardware remain unverified.
+> Next: Phase 8 (polish and QA).
 
 ## Principles
 

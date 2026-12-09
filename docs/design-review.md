@@ -282,3 +282,28 @@ Known limits, honestly stated:
 Status: Phase 6 criteria PASS with the gaps above. Next: live image with
 the installer UI, or the UTM VM for a real interactive session — owner's
 choice.
+
+### Phase 7 — OTA updater (no new UI surface, 2026-12-09)
+
+No new QML surface in this phase; the Settings Updates page keeps its
+Phase 5 honest static text ("no update service in this build") until it is
+wired to `leon-updater` in a later phase. Design criteria therefore do not
+re-apply; nothing visual changed.
+
+Evidence is the updater test log, not a picture. Run `48412110786`
+(amd64 + arm64): valid minisign signature accepted, tampered manifest
+rejected with the root untouched, downgrade rejected, update applied with
+pre-update snapshot and pending state, boot counting recorded, rollback
+restoring the previous tree byte-for-byte. Lint run `48412110808`: green.
+
+Known limits, honestly stated:
+
+- Settings Updates page not wired to the client; beta channel not
+  published; GRUB boot-counted entries not hooked (boot counting is local
+  client state only).
+- No release tag cut yet: the production signing key in the `release`
+  Environment does not exist, so no real signed release has been published
+  or verified end-to-end (test keys only).
+
+Status: Phase 7 OTA criteria PASS with the gaps above. Next: Phase 8
+(polish and QA).
