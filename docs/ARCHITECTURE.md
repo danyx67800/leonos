@@ -184,6 +184,16 @@ Spazio runner ~14 GB: la build libera spazio prima di live-build
 (azione `jlumbroso/free-disk-space` pinnata a SHA) e usa cache apt dove possibile.
 Limite job 6h: build e boot test sono job separati collegati da artefatti.
 
+### Utente demo live (correzione post v0.1.1, 2026-12-10)
+
+La ISO v0.1.1 non aveva nessun utente utilizzabile: root bloccato e nessun
+altro account, quindi ogni login alla console falliva (errore di
+autenticazione riportato dal proprietario). La ISO live crea ora un utente
+`demo` (password `demo`, solo sessione live da console) tramite l'hook
+live-build. L'utente non è copiato nel sistema installato: l'installer crea
+l'account reale scelto dall'utente (Fase 6). `sudo` non è incluso nella ISO
+minima, quindi `demo` non ha privilegi di amministratore.
+
 ### Stato Fase 3 (2026-12-09)
 
 - `compositor/`: scheletro Smithay 0.7.0 (derivato dall'esempio `smallvil`, MIT,

@@ -16,8 +16,22 @@ EOF
 # getty autologin being off (default). Root account stays locked:
 if [ -f /etc/shadow ]; then
     # Lock root password field (user 'root' gets a normal account at install time, Phase 6)
-    sed -i 's/^root:[^:]*:/root:!: /' /etc/shadow || true
+    sed -i 's/^root:[^:]*:/root:!:*/' /etc/shadow || true
 fi
+
+# Live demo user (`demo` / `demo`, live session only): without any usable
+# account the v0.1.1 ISO could only fail authentication, because root is
+# locked. This user exists only in the live ISO. The installer does not
+# copy it to the installed system; the real account is created at install
+# time (Phase 6). The minimal ISO ships no sudo package, so `demo` gets no
+# administrative privileges. Login shell is bash: the minimal image has no
+# graphical desktop yet.
+if ! getent passwd demo >/dev/null 2>&1; then
+    useradd --create-home --shell /bin/bash demo
+fi
+printf '%s\n' 'demo:demo' | chpasswd
+# Keep password aging out of the way for a throwaway live session.
+chage -I -1 -m 0 -M 99999 -E -1 demo || true
 
 # AppArmor is enabled by default in Debian when present; ensure the
 # boot parameter is present for the installed/live kernel cmdline.

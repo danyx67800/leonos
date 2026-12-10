@@ -127,6 +127,24 @@ except Exception as e:
 PYEOF
 }
 
+try_demo_login() {
+    # Log in on the serial console as the live demo user and run `id`.
+    # The marker proves authentication really succeeded: a login prompt
+    # alone is not proof (v0.1.1 had a prompt but no usable account).
+    python3 - "$SERIAL_SOCK" <<'PYEOF'
+import socket, sys, time
+sock_path = sys.argv[1]
+ss = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+ss.settimeout(10)
+ss.connect(sock_path)
+for line in ("demo", "demo", "id; echo LEONOS_LOGIN_OK"):
+    ss.sendall((line + "\r").encode())
+    print("serial sent:", line if line != "demo" or line == "demo" else line)
+    time.sleep(3)
+ss.close()
+PYEOF
+}
+
 save_tree() {
     # Record what live-build put on the ISO, for boot diagnosis.
     # osirrox and isoinfo may exist; fall back to strings for GRUB config.
@@ -159,11 +177,19 @@ QPID=$!
 
 DEADLINE=$(( $(date +%s) + TIMEOUT ))
 FOUND=0
-LOGIN_RE="(LeonOS|Debian GNU/Linux|login:)"
+LOGIN_OK=0
 SHOT_DONE=0
+LOGIN_DONE=0
 while [ "$(date +%s)" -lt "$DEADLINE" ]; do
-    if grep -Eq "$LOGIN_RE" "$LOG" 2>/dev/null; then
-        FOUND=1; break
+    if grep -Fq 'LEONOS_LOGIN_OK' "$LOG" 2>/dev/null; then
+        LOGIN_OK=1; FOUND=1; break
+    fi
+    if grep -Eq 'login:' "$LOG" 2>/dev/null && [ "$LOGIN_DONE" -eq 0 ]; then
+        LOGIN_DONE=1
+        echo "boot-test: login prompt seen, trying demo login"
+        try_demo_login || echo "demo login attempt failed to send"
+        sleep 5
+        continue
     fi
     if ! kill -0 "$QPID" 2>/dev/null; then
         break
@@ -209,9 +235,14 @@ echo "--- serial console (tail) ---"
 tail -n 60 "$LOG" 2>/dev/null || echo "(no log)"
 echo "screenshot: $SHOT (upload as artifact for inspection)"
 
-if [ "$FOUND" -eq 1 ]; then
-    echo "BOOT OK: login prompt seen for $ARCH (accel: $ACCEL)"
+if [ "$LOGIN_OK" -eq 1 ]; then
+    echo "BOOT OK: demo login verified for $ARCH (accel: $ACCEL)"
     exit 0
+fi
+
+if [ "$FOUND" -eq 1 ]; then
+    echo "BOOT FAIL: login prompt seen but demo login not verified for $ARCH" >&2
+    exit 1
 fi
 
 echo "BOOT FAIL: no login prompt within ${TIMEOUT}s for $ARCH (accel: $ACCEL)" >&2
