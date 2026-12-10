@@ -58,6 +58,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           chmod +x scripts/make-payload.sh
           sudo bash scripts/make-payload.sh "${{ matrix.arch }}" "$VERSION" artifacts
+          sudo chown -R "$USER:$USER" artifacts
           LEONOS_PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             LEONOS_CHANGELOG="LeonOS $VERSION" \
             python3 scripts/make-manifest.py "${{ matrix.arch }}" "$VERSION" artifacts
