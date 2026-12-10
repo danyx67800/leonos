@@ -83,7 +83,7 @@ jobs:
           files: |
             artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso
             artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso.sha256
-            artifacts/leonos-${{ github.ref_name }}-${{ matrix.arch }}.tar.gz
+            artifacts/leonos-*-${{ matrix.arch }}.tar.gz
             artifacts/leonos-latest-${{ matrix.arch }}.json
             artifacts/leonos-latest-${{ matrix.arch }}.json.minisig
             artifacts/release.pub
