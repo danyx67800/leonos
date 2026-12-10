@@ -74,10 +74,14 @@ for f in /usr/bin/leon-compositor /usr/bin/leon-shell /usr/bin/leon-privacy; do
     [ -x "$f" ] || { echo "LEONOS_GUI_MISSING: $f" >&2; exit 1; }
 done
 chmod 0755 /usr/local/bin/leonos-session 2>/dev/null || true
+systemctl enable leon-xorg.service >/dev/null 2>&1 || \
+    ln -sf /etc/systemd/system/leon-xorg.service /etc/systemd/system/multi-user.target.wants/leon-xorg.service
+chmod 0644 /etc/systemd/system/leon-xorg.service 2>/dev/null || true
 
-# The old root services are gone: the session starts Xorg itself. Remove
-# any stale unit files so the installed system cannot start them either.
-rm -f /etc/systemd/system/leon-xorg.service /etc/systemd/system/leonos-gui.service
-rm -f /etc/systemd/system/multi-user.target.wants/leon-xorg.service /etc/systemd/system/multi-user.target.wants/leonos-gui.service /etc/systemd/system/getty.target.wants/leonos-gui.service
+# The old GUI service is gone: the session runs the GUI itself and only
+# the Xorg display stays a root service. Remove stale GUI units so the
+# installed system cannot start them either.
+rm -f /etc/systemd/system/leonos-gui.service
+rm -f /etc/systemd/system/multi-user.target.wants/leonos-gui.service /etc/systemd/system/getty.target.wants/leonos-gui.service
 
 echo "leonos-hardening hook done"

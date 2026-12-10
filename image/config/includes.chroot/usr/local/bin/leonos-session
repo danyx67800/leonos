@@ -1,8 +1,8 @@
 #!/bin/sh
 # LeonOS live GUI session. This script is the login shell of the live
 # user `demo`. On a physical console (tty1 autologin) logind gives it a
-# session, /run/user/<uid> and the right to take the VT, so Xorg :99 can
-# run as `demo` on vt7 and host the nested winit compositor. On a serial
+# session and /run/user/<uid>; the Xorg :99 display service (root) hosts
+# the nested winit compositor. On a serial
 # console (ttyS*/ttyAMA*) it hands over to a plain bash shell instead,
 # so the boot test can log in there and probe the user session journal.
 # Markers go to stdout (the session journal); names must stay stable
@@ -25,14 +25,10 @@ mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
 chmod 0700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 
 rm -f /tmp/.X99-lock
-# Take the VT first: logind grants the controlling session, so Xorg as
-# `demo` may open vt7 instead of dying with "Cannot open virtual console".
-loginctl attach "$XDG_SESSION_ID" seat0 2>/dev/null || true
+# Xorg :99 runs as a root display service (leon-xorg.service): only root
+# may take vt7 here. This session only waits for it. The GUI itself
+# (dbus, privacy, compositor, shell) runs as `demo` below.
 chvt 7 2>/dev/null || true
-sleep 1
-/usr/bin/Xorg :99 -br -ac -nolisten tcp -keeptty vt7 -seat seat0 >/tmp/leonos-xorg.log 2>&1 &
-xorg_pid=$!
-trap 'kill "$xorg_pid" 2>/dev/null || true' EXIT INT TERM
 
 # Wait until Xorg accepts connections, not just its socket file.
 _i=0

@@ -237,7 +237,9 @@ Ora la ISO live avvia la GUI in automatico:
 - All’avvio, systemd fa login automatico come `demo` su `tty1` (solo
   live; il login seriale con password resta disponibile per i test). La
   shell di login di una console fisica è `/usr/local/bin/leonos-session`:
-  Xorg `:99` → `dbus-run-session` → `leon-privacy` → compositor con
+  Xorg `:99` (servizio di sistema `leon-xorg.service` come root, solo
+  display; la sessione aspetta che accetti connessioni) →
+  `dbus-run-session` → `leon-privacy` → compositor con
   `--command leon-shell`, tutto come `demo` dentro la sessione logind,
   che crea `/run/user/<uid>` per l’utente. Lo stesso script smista per
   terminale: console seriale (`ttyS*`/`ttyAMA*`) → shell bash normale

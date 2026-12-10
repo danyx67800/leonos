@@ -1,0 +1,22 @@
+[Unit]
+Description=LeonOS live Xorg display :99 (hosts the nested compositor)
+After=systemd-udev-settle.service
+Before=getty@tty1.service
+
+[Service]
+Type=simple
+# Root is required: Xorg must take vt7/seat0, which an unprivileged
+# process in a plain session cannot do here (see docs/SECURITY.md).
+# This service only provides the display; the GUI itself (dbus,
+# leon-privacy, compositor, shell) runs as `demo` in the tty1 login
+# session (leonos-session). Access control is off (-ac) but the
+# display listens on the local Unix socket only (-nolisten tcp).
+Environment=DISPLAY=:99
+ExecStartPre=/bin/rm -f /tmp/.X99-lock
+ExecStart=/usr/bin/Xorg :99 -br -ac -nolisten tcp vt7 -seat seat0
+ExecStartPost=/bin/sh -c 'sleep 1; xset -display :99 s off; xset -display :99 -dpms; xrandr -display :99 -s 1280x800; true'
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
