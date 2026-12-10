@@ -178,16 +178,14 @@ PYEOF
 }
 
 try_gui_check() {
-    # The live GUI is the systemd service leonos-gui.service (user demo,
-    # started at boot on tty1), not the serial login shell: it starts a
-    # private session bus, leon-privacy and the compositor (nested in
-    # Xorg :99) with the shell. This check proves the GUI really runs:
-    # ask the running GUI session for its markers through the journal
-    # (the markers go to the journal, not to the serial console), then
-    # take a QMP screenshot of the graphical console for CI inspection.
-    # Timeout budget is separate (180 s). The markers already printed at
-    # boot may be in the serial log if the journal also mirrors them;
-    # the `journalctl -g` probe below is the source of truth.
+    # The live GUI is the login session of `demo` on tty1: Xorg :99,
+    # a private session bus, leon-privacy and the compositor (nested in
+    # Xorg) with the shell, all started by the login shell script.
+    # This check proves the GUI really runs: ask the user session
+    # journal for its markers. The `journalctl -g` probe below is the
+    # source of truth; the serial-console guest user cannot read the
+    # system journal, so the probe uses the per-user journal, which
+    # needs no adm/systemd-journal group membership.
     python3 - "$SERIAL_SOCK" <<'PYEOF'
 import socket, sys
 sock_path = sys.argv[1]
@@ -224,10 +222,11 @@ buf = b""
 # Diagnostics first: print service states and last journal lines so a
 # failure shows why, in the serial log uploaded as an artifact.
 for cmd in [
-    "systemctl is-active leon-xorg.service leonos-gui.service; echo LEONOS_XACTIVE_$?",
-    "systemctl is-enabled leon-xorg.service leonos-gui.service; echo LEONOS_XENABLE_$?",
-    "journalctl -u leon-xorg.service --no-pager -n 30 | tail -30",
-    "journalctl -u leonos-gui.service --no-pager -n 30 | tail -30",
+    "systemctl --user is-active; echo LEONOS_XACTIVE_$?",
+    "loginctl list-sessions --no-legend; echo LEONOS_XSESS_$?",
+    "systemctl status user@1000.service --no-pager -n 5 | head -12",
+    "journalctl --no-pager -n 40 | tail -40",
+    "cat /tmp/leonos-xorg.log /tmp/leonos-privacy.log 2>&1 | tail -30",
     "ls -l /tmp/.X11-unix/ /run/user/1000/ 2>&1 | head -20",
 ]:
     send(cmd)
@@ -236,9 +235,9 @@ for cmd in [
     if not okd:
         print("diag timeout:", cmd[:40], flush=True)
         break
-send("journalctl -u leonos-gui.service --no-pager -g LEONOS_PRIVA''CY_OK | tail -1")
+send("journalctl --no-pager -g LEONOS_PRIVA''CY_OK | tail -1")
 ok = read_until(b"LEONOS_PRIVACY_OK")
-send("journalctl -u leonos-gui.service --no-pager -g LEONOS_GUI_START''ING | tail -1")
+send("journalctl --no-pager -g LEONOS_GUI_START''ING | tail -1")
 ok2 = read_until(b"LEONOS_GUI_STARTING")
 ss.close()
 print("gui marker:", "seen" if (ok and ok2) else "missing", flush=True)

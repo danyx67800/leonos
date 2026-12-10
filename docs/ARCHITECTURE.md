@@ -229,29 +229,31 @@ Ora la ISO live avvia la GUI in automatico:
   `leon-shell` (Qt 6/QML) in CI e li mette in `/usr/bin` dentro la ISO,
   con i font IBM Plex in `/usr/share/fonts/leonos`.
 - Il compositor winit gira **annidato** in Xorg (`Xorg :99` su vt7,
-  servizio di sistema `leon-xorg.service` come root, socket locale
+  avviato dalla sessione di login di `demo` su tty1, socket locale
   senza TCP): Xorg fornisce il display X sullo schermo reale e il
   rendering avviene in software (llvmpipe) quando non c’è un driver GPU.
   Il backend DRM/KMS nativo su hardware reale non esiste ancora (vedi
   Stato Fase 3): questa GUI è una sessione annidata.
 - All’avvio, systemd fa login automatico come `demo` su `tty1` (solo
   live; il login seriale con password resta disponibile per i test). La
-  shell di login di `demo` resta `/bin/bash`. La sessione grafica è il
-  servizio `leonos-gui.service` (utente `demo`, abilitato in
-  `multi-user.target.wants`), che avvia
-  `/usr/local/bin/leonos-session` (crea `/run/user/<uid>` 0700 per
-  l’utente `demo` quando manca e attende che Xorg :99 accetti
-  connessioni): `dbus-run-session` → `leon-privacy` →
-  compositor con `--command leon-shell`. Così il login seriale resta
-  una shell normale e può provare la sessione.
+  shell di login di una console fisica è `/usr/local/bin/leonos-session`:
+  Xorg `:99` → `dbus-run-session` → `leon-privacy` → compositor con
+  `--command leon-shell`, tutto come `demo` dentro la sessione logind,
+  che crea `/run/user/<uid>` per l’utente. I marcatori di sessione
+  (`LEONOS_PRIVACY_OK`, `LEONOS_GUI_STARTING`) vanno nel journal della
+  sessione utente (`user@1000.service`). Il login seriale con password
+  usa una shell bash normale e resta disponibile per i test.
+- Il compositor winit apre la sua finestra X su `:99` e disegna la
+  shell a tutto schermo: la GUI resta visibile sullo schermo fisico e
+  nello screenshot QMP del boot test. Nessun servizio root per la GUI;
+  nessun login automatico fuori dalla ISO live.
 - Nel sistema installato la sessione è **spenta**: l’installer rimuove
-  l’autologin, i symlink dei servizi live (`leon-xorg.service`,
-  `leonos-gui.service`), lo script di sessione, l’account `demo` e la
+  l’autologin, lo script di sessione, l’account `demo` e la
   sua home. Xorg resta come pacchetto del sistema, nessun servizio.
   La sessione dell’utente installato arriva con greetd (Fase 3, non
   ancora implementato).
 - Verifica: il boot test, dopo il login seriale `demo`, interroga il
-  journal del servizio GUI per i marcatori di sessione e prende uno
+  journal della sessione utente per i marcatori di sessione e prende uno
   screenshot QMP
   della GUI (`boot-<arch>-shot.ppm`), caricato come artefatto CI.
   La GUI in QEMU non prova fluidità, input reale o DRM: resta

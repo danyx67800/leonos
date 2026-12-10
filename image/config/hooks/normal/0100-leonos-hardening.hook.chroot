@@ -24,17 +24,20 @@ fi
 # locked. This user exists only in the live ISO. The installer does not
 # copy it to the installed system; the real account is created at install
 # time (Phase 6). The minimal ISO ships no sudo package, so `demo` gets no
-# administrative privileges. Login shell stays /bin/bash (the boot test
-# logs in on the serial console and runs marker commands). The graphical
-# session (post v0.1.4) is a systemd service for demo started on tty1
-# (see below): dbus -> leon-privacy -> compositor (nested in Xorg :99)
-# -> leon-shell. The session script is shipped in /usr/local/bin by
-# includes.chroot; the installer removes it and the service from the
-# installed system (see docs/ARCHITECTURE.md section 8, GUI live).
+# administrative privileges. The login shell of `demo` is the graphical
+# session script (see below): on a physical console (tty1, autologin) it
+# starts Xorg :99 -> dbus -> leon-privacy -> compositor -> leon-shell, all
+# inside the logind session that `demo` already owns, so /run/user/1000
+# exists and Xorg can take the VT. The serial login gets a plain bash
+# shell instead (the boot test logs in there and runs marker commands):
+# see serial-autologin in 0101. The session script is shipped in
+# /usr/local/bin by includes.chroot; the installer removes it, the
+# autologin override and the `demo` account from the installed system
+# (see docs/ARCHITECTURE.md section 8, GUI live).
 if ! getent passwd demo >/dev/null 2>&1; then
-    useradd --create-home --shell /bin/bash demo
+    useradd --create-home --shell /usr/local/bin/leonos-session demo
 else
-    usermod -s /bin/bash demo || true
+    usermod -s /usr/local/bin/leonos-session demo || true
 fi
 printf '%s\n' 'demo:demo' | chpasswd
 # Keep password aging out of the way for a throwaway live session.
@@ -46,12 +49,12 @@ if [ -f /etc/default/grub ]; then
     sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash apparmor=1 security=apparmor"/' /etc/default/grub || true
 fi
 
-# Live autologin on tty1 and the Xorg display. The graphical session runs
-# as a systemd service for demo (leonos-gui.service, enabled in
-# multi-user.target.wants) — not as the login shell, so the serial
-# login (bash) used by the boot test remains fully usable.
+# Live autologin on tty1 only. The graphical session is the login shell
+# of `demo` (see above), so tty1 autologin shows the GUI. The serial
+# console keeps a password login with a plain bash shell (getty on
+# ttyS0 has no autologin override), which the boot test uses.
 # LIVE ONLY: the installer removes the autologin override, the session
-# symlink and the unit files from the installed system.
+# script and the `demo` account from the installed system.
 mkdir -p /etc/systemd/system/getty@tty1.service.d
 cat > /etc/systemd/system/getty@tty1.service.d/override.conf <<'EOF'
 [Service]
@@ -59,15 +62,6 @@ ExecStart=
 ExecStart=-/sbin/agetty --autologin demo --noclear %I $TERM
 EOF
 chmod 0644 /etc/systemd/system/getty@tty1.service.d/override.conf || true
-systemctl enable leon-xorg.service >/dev/null 2>&1 || \
-    ln -sf /etc/systemd/system/leon-xorg.service /etc/systemd/system/multi-user.target.wants/leon-xorg.service
-# leonos-gui.service is enabled in multi-user.target.wants: the default
-# target is graphical.target, which pulls in multi-user.target, so the
-# GUI starts at boot. (getty.target is never the default target, so a
-# WantedBy=getty.target link would never start it.)
-mkdir -p /etc/systemd/system/multi-user.target.wants
-ln -sf /etc/systemd/system/leonos-gui.service /etc/systemd/system/multi-user.target.wants/leonos-gui.service
-chmod 0644 /etc/systemd/system/leonos-gui.service 2>/dev/null || true
 
 # The nested compositor opens its X window on Xorg :99 (access control off
 # for the live session, local socket only). Create the demo state dir.
@@ -80,6 +74,10 @@ for f in /usr/bin/leon-compositor /usr/bin/leon-shell /usr/bin/leon-privacy; do
     [ -x "$f" ] || { echo "LEONOS_GUI_MISSING: $f" >&2; exit 1; }
 done
 chmod 0755 /usr/local/bin/leonos-session 2>/dev/null || true
-chmod 0644 /etc/systemd/system/leon-xorg.service 2>/dev/null || true
+
+# The old root services are gone: the session starts Xorg itself. Remove
+# any stale unit files so the installed system cannot start them either.
+rm -f /etc/systemd/system/leon-xorg.service /etc/systemd/system/leonos-gui.service
+rm -f /etc/systemd/system/multi-user.target.wants/leon-xorg.service /etc/systemd/system/multi-user.target.wants/leonos-gui.service /etc/systemd/system/getty.target.wants/leonos-gui.service
 
 echo "leonos-hardening hook done"

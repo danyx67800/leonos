@@ -1,0 +1,21 @@
+#!/bin/sh
+# LeonOS live: the serial console login gets a plain bash shell.
+# The login shell of `demo` is the graphical session (hook 0100), which
+# is right on a physical console but useless on the headless serial
+# console the boot test uses. This hook runs after 0100 and overrides
+# the serial getty so `demo` on ttyS0/ttyAMA0 gets /bin/bash (the boot
+# test logs in there and runs marker commands). tty1 keeps the GUI.
+# Runs inside the live-build chroot on Linux. Never run on macOS.
+set -eu
+
+mkdir -p /etc/systemd/system/serial-getty@ttyS0.service.d /etc/systemd/system/serial-getty@ttyAMA0.service.d
+for tty in ttyS0 ttyAMA0; do
+    cat > "/etc/systemd/system/serial-getty@${tty}.service.d/override.conf" <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --shell /bin/bash --keep-banner -o '-p -- \\u' --noclear %I $TERM
+EOF
+done
+chmod 0644 /etc/systemd/system/serial-getty@ttyS0.service.d/override.conf /etc/systemd/system/serial-getty@ttyAMA0.service.d/override.conf || true
+
+echo "leonos-serial-shell hook done"
