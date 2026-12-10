@@ -1,8 +1,10 @@
 #!/bin/sh
-# LeonOS Phase 1 boot test: start the ISO in QEMU, wait for a login prompt
-# on the serial console. Result is verified from console content, never assumed.
-# QMP screendumps show progress (GRUB menu, kernel decompression, login)
-# even when serial output is empty. Linux/CI only.
+# LeonOS boot test: start the ISO in QEMU, wait for a login prompt
+# on the serial console, log in as demo, and verify the live GUI session
+# (privacy service over D-Bus + QMP screenshot of the graphical console).
+# Result is verified from console content, never assumed.
+# QMP screendumps show progress (GRUB menu, kernel decompression, login,
+# shell) even when serial output is empty. Linux/CI only.
 set -eu
 
 ISO="${1:?usage: boot-test.sh <iso> <arch>}"
@@ -175,6 +177,60 @@ sys.exit(0 if ok else 1)
 PYEOF
 }
 
+try_gui_check() {
+    # The live GUI is the systemd service leonos-gui.service (user demo,
+    # started at boot on tty1), not the serial login shell: it starts a
+    # private session bus, leon-privacy and the compositor (nested in
+    # Xorg :99) with the shell. This check proves the GUI really runs:
+    # ask the running GUI session for its markers through the journal
+    # (the markers go to the journal, not to the serial console), then
+    # take a QMP screenshot of the graphical console for CI inspection.
+    # Timeout budget is separate (180 s). The markers already printed at
+    # boot may be in the serial log if the journal also mirrors them;
+    # the `journalctl -g` probe below is the source of truth.
+    python3 - "$SERIAL_SOCK" <<'PYEOF'
+import socket, sys
+sock_path = sys.argv[1]
+ss = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+ss.settimeout(180)
+ss.connect(sock_path)
+buf = b""
+def read_until(needle, timeout=180):
+    global buf
+    ss.settimeout(timeout)
+    while needle not in buf:
+        try:
+            chunk = ss.recv(4096)
+        except socket.timeout:
+            print("timeout waiting for:", needle, flush=True)
+            return False
+        if not chunk:
+            print("serial closed waiting for:", needle, flush=True)
+            return False
+        buf += chunk
+    return True
+def send(line):
+    print("serial send:", line, flush=True)
+    ss.sendall((line + "\r").encode())
+# The serial login is a normal bash shell (the GUI is a systemd
+# service). Ask systemd for the GUI service markers in the journal.
+# The marker names are split with '' in the sent commands so the echoed
+# command line cannot match read_until by itself: only a real journal
+# line, printed by the guest, contains the full marker.
+send("")
+if not read_until(b"demo@"):
+    ss.close(); sys.exit(1)
+buf = b""
+send("journalctl -u leonos-gui.service --no-pager -g LEONOS_PRIVA''CY_OK | tail -1")
+ok = read_until(b"LEONOS_PRIVACY_OK")
+send("journalctl -u leonos-gui.service --no-pager -g LEONOS_GUI_START''ING | tail -1")
+ok2 = read_until(b"LEONOS_GUI_STARTING")
+ss.close()
+print("gui marker:", "seen" if (ok and ok2) else "missing", flush=True)
+sys.exit(0 if (ok and ok2) else 1)
+PYEOF
+}
+
 save_tree() {
     # Record what live-build put on the ISO, for boot diagnosis.
     # osirrox and isoinfo may exist; fall back to strings for GRUB config.
@@ -196,7 +252,7 @@ save_tree
 # screendumps) so GRUB/keyboard progress is visible in $SHOT.
 # shellcheck disable=SC2086 # QEMU_FLAGS is a fixed, controlled word list
 timeout "$TIMEOUT" "$QEMU" $QEMU_FLAGS \
-    -m 2048 \
+    -m 3072 \
     -display none \
     -serial unix:"$SERIAL_SOCK",server,nowait,logfile="$LOG" \
     -qmp unix:"$MONSOCK",server,nowait \
@@ -208,11 +264,26 @@ QPID=$!
 DEADLINE=$(( $(date +%s) + TIMEOUT ))
 FOUND=0
 LOGIN_OK=0
+GUI_OK=0
 SHOT_DONE=0
 LOGIN_DONE=0
 while [ "$(date +%s)" -lt "$DEADLINE" ]; do
-    if grep -Fq 'LEONOS_LOGIN_OK' "$LOG" 2>/dev/null; then
-        LOGIN_OK=1; FOUND=1; break
+    if grep -Fq 'LEONOS_PRIVACY_OK' "$LOG" 2>/dev/null && grep -Fq 'LEONOS_GUI_STARTING' "$LOG" 2>/dev/null; then
+        GUI_OK=1; LOGIN_OK=1; FOUND=1; break
+    fi
+    if grep -Fq 'LEONOS_LOGIN_OK' "$LOG" 2>/dev/null && [ "$LOGIN_DONE" -eq 0 ]; then
+        # Login proven on the serial bash shell. The GUI is a separate
+        # systemd service (leonos-gui.service) started at boot; probe its
+        # journal markers and take a final screenshot of the GUI console.
+        LOGIN_OK=1; FOUND=1; LOGIN_DONE=4
+        echo "boot-test: login OK, checking live GUI service"
+        try_gui_check || echo "GUI check failed (markers or timeout)"
+        screendump || echo "final screendump failed"
+        ls -l "$SHOT" 2>/dev/null || true
+        if grep -Fq 'LEONOS_PRIVACY_OK' "$LOG" 2>/dev/null && grep -Fq 'LEONOS_GUI_STARTING' "$LOG" 2>/dev/null; then
+            GUI_OK=1
+        fi
+        break
     fi
     if grep -Eq 'login:' "$LOG" 2>/dev/null && [ "$LOGIN_DONE" -eq 0 ]; then
         LOGIN_DONE=1
@@ -280,9 +351,14 @@ echo "--- serial console (tail) ---"
 tail -n 60 "$LOG" 2>/dev/null || echo "(no log)"
 echo "screenshot: $SHOT (upload as artifact for inspection)"
 
-if [ "$LOGIN_OK" -eq 1 ]; then
-    echo "BOOT OK: demo login verified for $ARCH (accel: $ACCEL)"
+if [ "$GUI_OK" -eq 1 ]; then
+    echo "BOOT OK GUI: demo login and live session verified for $ARCH (accel: $ACCEL)"
     exit 0
+fi
+
+if [ "$LOGIN_OK" -eq 1 ]; then
+    echo "BOOT FAIL (GUI): demo login OK but live GUI session not verified for $ARCH" >&2
+    exit 1
 fi
 
 if [ "$FOUND" -eq 1 ]; then

@@ -56,7 +56,7 @@ Ogni modifica alla build passa dalla CI. Nessuna ISO costruita sul Mac.
 | Workflow | Trigger | Cosa fa |
 |---|---|---|
 | `ci.yml` | push a `main`, PR verso `main` | actionlint, shellcheck, gitleaks. `permissions: {}` di base; job con solo `contents: read` |
-| `build.yml` | `workflow_dispatch` + push che tocca `image/`, `tests/`, il workflow stesso | build ISO minima amd64 (`ubuntu-latest`) e arm64 (`ubuntu-24.04-arm`), boot test QEMU/KVM, upload di ISO (o suo checksum) e log come artefatti |
+| `build.yml` | `workflow_dispatch` + push che tocca `image/`, `tests/`, il workflow stesso | build ISO amd64 (`ubuntu-latest`) e arm64 (`ubuntu-24.04-arm`) con GUI live (compositor + shell compilati in CI e messi in `/usr/bin` nella ISO), boot test QEMU/KVM, upload di ISO (o suo checksum) e log come artefatti |
 | `design.yml` | push/PR su `design/**`, `docs/DESIGN.md` | gate contrasto WCAG AA + screenshot del prototipo (4 varianti) |
 | `compositor.yml` | push/PR su `compositor/**`, `tests/compositor-smoke.sh` | build Smithay su amd64 e arm64, smoke test Wayland reale (Xvfb, GL software) |
 | `shell.yml` | push/PR su `shell/**`, `services/leon-privacy/**`, `tests/shell-screenshots.sh`, `design/tokens/**` | `Theme.qml` vs token JSON, build Qt 6, screenshot headless su amd64 e arm64: 3 temi, stati interattivi, Impostazioni (Privacy con feed live dal servizio) e scala 150% |

@@ -137,6 +137,8 @@ Ogni nuova dipendenza va registrata **prima** dell'adozione: licenza, manutenzio
 | Qt Quick runtime modules (`qml6-module-qtquick`, `-qtqml-workerscript`, …) | LGPL-3.0 | Qt / Debian | pochi MB | Caricano la shell QML nell'app e in CI | 3 |
 | Qt 6 (模块 Debian: qt6-base, qtdeclarative) | LGPL-3.0 (moduli open) | Qt Company / Debian | decine di MB | Shell QML; usare solo moduli LGPL da Debian, mai commerciali | 3 |
 | greetd | MIT | attivo | piccolo | Login manager | 3 |
+| Qt 6 Wayland platform plugin (`qt6-wayland`, Debian main) | LGPL-3.0 | Qt / Debian | ~1 MB | Plugin Qt per eseguire la shell su Wayland | live GUI |
+| Xorg modesetting + librerie X11/XCB runtime (Debian main) | MIT/X11 | freedesktop, stabile | decine di MB | Display X reale (vt7) per il compositor winit annidato nella ISO live; la finestra si vede sullo schermo | live GUI |
 | Firefox ESR (Debian) | MPL-2.0 | Mozilla/Debian security team | ~ 200 MB | Browser predefinito | 4 |
 | Flatpak + xdg-desktop-portal | LGPL-2.1 / MIT | Flatpak community / Debian | moderata | Sandbox app + permessi | 5 |
 | minisign | ISC | jedisct1 | piccolo binario | Firma manifest OTA (ed25519) | 7 |
@@ -212,6 +214,43 @@ live-build/live-config (manuale Debian Live, sezione 10.1): senza
 `username=` nei parametri di boot, live-boot crea `user` a ogni avvio
 accanto a `demo`. La ISO imposta ora `username=demo` nei parametri live,
 così l'unico utente predefinito proposto al login è `demo`.
+
+### GUI live (post v0.1.4, 2026-12-10)
+
+Fino alla v0.1.4 la ISO era solo console: compositor e shell esistevano nel
+repo e in CI, ma nessuno dei due entrava nella ISO (lista pacchetti minima,
+essun binario compilato, nessuna sessione grafica). Dopo il login su
+console l’utente vedeva solo un prompt di testo.
+
+Ora la ISO live avvia la GUI in automatico:
+
+- La build compila `leon-compositor` (Smithay, backend winit annidato) e
+  `leon-shell` (Qt 6/QML) in CI e li mette in `/usr/bin` dentro la ISO,
+  con i font IBM Plex in `/usr/share/fonts/leonos`.
+- Il compositor winit gira **annidato** in Xorg (`Xorg :99` su vt7,
+  servizio di sistema `leon-xorg.service` come root, socket locale
+  senza TCP): Xorg fornisce il display X sullo schermo reale e il
+  rendering avviene in software (llvmpipe) quando non c’è un driver GPU.
+  Il backend DRM/KMS nativo su hardware reale non esiste ancora (vedi
+  Stato Fase 3): questa GUI è una sessione annidata.
+- All’avvio, systemd fa login automatico come `demo` su `tty1` (solo
+  live; il login seriale con password resta disponibile per i test). La
+  shell di login di `demo` resta `/bin/bash`. La sessione grafica è il
+  servizio `leonos-gui.service` (utente `demo`), che avvia
+  `/usr/local/bin/leonos-session`: `dbus-run-session` → `leon-privacy` →
+  compositor con `--command leon-shell`. Così il login seriale resta
+  una shell normale e può provare la sessione.
+- Nel sistema installato la sessione è **spenta**: l’installer rimuove
+  l’autologin, i symlink dei servizi live (`leon-xorg.service`,
+  `leonos-gui.service`), lo script di sessione, l’account `demo` e la
+  sua home. Xorg resta come pacchetto del sistema, nessun servizio.
+  La sessione dell’utente installato arriva con greetd (Fase 3, non
+  ancora implementato).
+- Verifica: il boot test, dopo il login seriale `demo`, controlla via
+  D-Bus che `org.leonos.Privacy` risponda e prende uno screenshot QMP
+  della GUI (`boot-<arch>-shot.ppm`), caricato come artefatto CI.
+  La GUI in QEMU non prova fluidità, input reale o DRM: resta
+  `NOT VERIFIED` finché non provata in UTM/hardware.
 
 ### Stato Fase 3 (2026-12-09)
 

@@ -1,0 +1,32 @@
+#!/bin/sh
+# LeonOS live GUI session (started by leonos-gui.service for user demo).
+# Xorg provides display :99 on vt7 (leon-xorg.service). This script runs
+# the nested winit compositor with the shell, and leon-privacy on a private
+# session bus. Markers are printed to stdout, which the systemd unit sends
+# to the journal; names must stay stable (tests/boot-test.sh probes them).
+set -eu
+
+DISPLAY=:99
+export DISPLAY
+XAUTHORITY="${XAUTHORITY:-/home/demo/.Xauthority}"
+export XAUTHORITY
+XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export XDG_RUNTIME_DIR
+
+# Session bus for leon-privacy <-> leon-shell.
+exec dbus-run-session -- sh -c '
+  /usr/bin/leon-privacy >/tmp/leonos-privacy.log 2>&1 &
+  priv_pid=$!
+  trap "kill $priv_pid 2>/dev/null || true" EXIT INT TERM
+  i=0
+  until gdbus call --session --dest org.leonos.Privacy \
+      --object-path /org/leonos/Privacy \
+      --method org.leonos.Privacy.ListAccesses >/dev/null 2>&1; do
+    i=$((i + 1))
+    [ "$i" -lt 100 ] || { echo "LEONOS_PRIVACY_FAIL"; exit 1; }
+    sleep 0.1
+  done
+  echo "LEONOS_PRIVACY_OK"
+  echo "LEONOS_GUI_STARTING"
+  LEONOS_FONT_DIR=/usr/share/fonts/leonos QT_QPA_PLATFORM=wayland exec /usr/bin/leon-compositor --command /usr/bin/leon-shell
+'

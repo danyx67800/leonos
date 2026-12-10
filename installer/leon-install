@@ -439,7 +439,7 @@ class Installer:
 
     def copy_payload(self):
         self.step("Copying the root filesystem")
-        excludes = ("/dev/*", "/proc/*", "/sys/*", "/run/*", "/tmp/*")
+        excludes = ("/dev/*", "/proc/*", "/sys/*", "/run/*", "/tmp/*", "/home/demo")
         command = ["rsync", "-aHAX", "--numeric-ids"]
         command += [f"--exclude={item}" for item in excludes]
         command += [self.rootfs + "/", self.root + "/"]
@@ -549,6 +549,51 @@ GRUB_DISABLE_LINUX_UUID=true
         getty = os.path.join(wants, "serial-getty@ttyS0.service")
         if not os.path.lexists(getty):
             os.symlink("/lib/systemd/system/serial-getty@.service", getty)
+
+        # The live ISO autologins as `demo` on tty1 and starts a graphical
+        # session from /usr/local/bin/leonos-session. The installed system
+        # must not inherit either: no automatic login, no live session, no
+        # residual live-only account. The demo home is already excluded at
+        # copy time; the account entry itself is dropped below, and the
+        # shell symlink is removed so a stale `demo` line could not start
+        # the live session on the installed disk.
+        autologin = os.path.join(
+            root, "etc/systemd/system/getty@tty1.service.d/override.conf"
+        )
+        if os.path.isfile(autologin):
+            os.remove(autologin)
+        xorg_link = os.path.join(
+            root, "etc/systemd/system/multi-user.target.wants/leon-xorg.service"
+        )
+        if os.path.islink(xorg_link) or os.path.isfile(xorg_link):
+            os.remove(xorg_link)
+        for link_dir in ("getty.target.wants", "multi-user.target.wants"):
+            gui_link = os.path.join(
+                root, f"etc/systemd/system/{link_dir}/leonos-gui.service"
+            )
+            if os.path.islink(gui_link) or os.path.isfile(gui_link):
+                os.remove(gui_link)
+        for path in (
+            os.path.join(root, "usr/local/bin/leonos-session"),
+            os.path.join(root, "etc/systemd/system/leon-xorg.service"),
+            os.path.join(root, "etc/systemd/system/leonos-gui.service"),
+            os.path.join(root, "etc/systemd/system/xvfb.service"),
+        ):
+            if os.path.isfile(path) or os.path.islink(path):
+                os.remove(path)
+        passwd_path = os.path.join(root, "etc/passwd")
+        try:
+            lines = Path(passwd_path).read_text(encoding="utf-8").splitlines()
+            kept = [l for l in lines if not l.startswith("demo:")]
+            if len(kept) != len(lines):
+                write_file(passwd_path, "\n".join(kept) + "\n", 0o644)
+            shadow_path = os.path.join(root, "etc/shadow")
+            slines = Path(shadow_path).read_text(encoding="utf-8").splitlines()
+            skept = [l for l in slines if not l.startswith("demo:")]
+            if len(skept) != len(slines):
+                write_file(shadow_path, "\n".join(skept) + "\n", 0o640)
+        except OSError:
+            pass
 
     def user_account(self):
         self.step("Creating the user account")

@@ -83,6 +83,18 @@ done
 if [ -z "$ISO" ] || [ ! -f "$ISO" ]; then
     echo "ISO not produced" >&2; exit 1
 fi
+# Live (post v0.1.4): the ISO must carry the GUI binaries. They are built
+# by CI (compositor, shell, leon-privacy) and copied into the chroot tree
+# by the workflow before `lb build` runs (see .github/workflows/build.yml
+# and release.yml). Without them an ISO would boot to a text console only,
+# which is the defect fixed here. This check makes that failure loud.
+for f in image/config/includes.chroot/usr/bin/leon-compositor image/config/includes.chroot/usr/bin/leon-shell image/config/includes.chroot/usr/bin/leon-privacy; do
+    if [ ! -x "$f" ]; then
+        echo "GUI binary missing in ISO staging: $f" >&2
+        echo "Build compositor/shell/privacy first (see build.yml)." >&2
+        exit 1
+    fi
+done
 mkdir -p artifacts
 cp "$ISO" "artifacts/$ISO_NAME"
 ( cd artifacts && sha256sum "$ISO_NAME" > "${ISO_NAME}.sha256" )

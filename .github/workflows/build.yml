@@ -47,6 +47,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 qemu-system-arm xorriso
 
+      - name: Install GUI build dependencies (compositor, shell, privacy)
+        run: |
+          sudo apt-get install -y -qq \
+            build-essential pkg-config clang libclang-dev cmake ninja-build g++ \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libegl1-mesa-dev libgles2-mesa-dev libgbm-dev libdrm-dev \
+            libinput-dev libudev-dev libseat-dev libfontconfig1-dev \
+            qt6-base-dev qt6-declarative-dev qt6-qpa-plugins \
+            qml6-module-qtqml qml6-module-qtqml-workerscript \
+            qml6-module-qtquick qml6-module-qtquick-window \
+            libgl1-mesa-dev dbus libglib2.0-bin
+
       - name: Enable /dev/kvm for QEMU hardware acceleration
         run: |
           if [ -e /dev/kvm ]; then
@@ -56,6 +69,25 @@ jobs:
           else
             echo "/dev/kvm not present on this runner; boot test will use software emulation (slower)"
           fi
+
+      - name: Build GUI binaries for the live ISO
+        run: |
+          set -e
+          cargo build --release --locked --manifest-path compositor/Cargo.toml
+          cmp_build="$(pwd)/compositor/target/release/leon-compositor"
+          test -x "$cmp_build"
+          ( CDPATH= cd shell && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build )
+          ( CDPATH= cd services/leon-privacy && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build )
+          set +e
+          stage=image/config/includes.chroot/usr/bin
+          mkdir -p "$stage" image/config/includes.chroot/usr/share/fonts/leonos
+          install -m 0755 compositor/target/release/leon-compositor "$stage/leon-compositor"
+          install -m 0755 shell/build/leon-shell "$stage/leon-shell"
+          install -m 0755 services/leon-privacy/build/leon-privacy "$stage/leon-privacy"
+          cp -r design/fonts/. image/config/includes.chroot/usr/share/fonts/leonos/
+          set -e
+          ls -l "$stage"
+          file "$stage"/* || true
 
       - name: Build ISO (Linux only)
         env:
@@ -87,7 +119,7 @@ jobs:
           cat image/config/includes.chroot/etc/leonos-release
           echo "ISO name and live VERSION match ($EXPECTED_VERSION)"
 
-      - name: Boot test in QEMU (verifies login prompt on serial console)
+      - name: Boot test in QEMU (verifies login prompt on serial console and the live GUI)
         run: |
           ./tests/boot-test.sh "artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso" "${{ matrix.arch }}"
 

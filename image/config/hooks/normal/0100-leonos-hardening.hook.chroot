@@ -24,10 +24,17 @@ fi
 # locked. This user exists only in the live ISO. The installer does not
 # copy it to the installed system; the real account is created at install
 # time (Phase 6). The minimal ISO ships no sudo package, so `demo` gets no
-# administrative privileges. Login shell is bash: the minimal image has no
-# graphical desktop yet.
+# administrative privileges. Login shell stays /bin/bash (the boot test
+# logs in on the serial console and runs marker commands). The graphical
+# session (post v0.1.4) is a systemd service for demo started on tty1
+# (see below): dbus -> leon-privacy -> compositor (nested in Xorg :99)
+# -> leon-shell. The session script is shipped in /usr/local/bin by
+# includes.chroot; the installer removes it and the service from the
+# installed system (see docs/ARCHITECTURE.md section 8, GUI live).
 if ! getent passwd demo >/dev/null 2>&1; then
     useradd --create-home --shell /bin/bash demo
+else
+    usermod -s /bin/bash demo || true
 fi
 printf '%s\n' 'demo:demo' | chpasswd
 # Keep password aging out of the way for a throwaway live session.
@@ -38,5 +45,41 @@ chage -I -1 -m 0 -M 99999 -E -1 demo || true
 if [ -f /etc/default/grub ]; then
     sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash apparmor=1 security=apparmor"/' /etc/default/grub || true
 fi
+
+# Live autologin on tty1 and the Xorg display. The graphical session runs
+# as a systemd service for demo (leonos-gui.service, enabled only for
+# tty1 via getty.target.wants) — not as the login shell, so the serial
+# login (bash) used by the boot test remains fully usable.
+# LIVE ONLY: the installer removes the autologin override, the session
+# symlink and the unit files from the installed system.
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+cat > /etc/systemd/system/getty@tty1.service.d/override.conf <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin demo --noclear %I $TERM
+EOF
+chmod 0644 /etc/systemd/system/getty@tty1.service.d/override.conf || true
+systemctl enable leon-xorg.service >/dev/null 2>&1 || \
+    ln -sf /etc/systemd/system/leon-xorg.service /etc/systemd/system/multi-user.target.wants/leon-xorg.service
+# leonos-gui.service is enabled only when the target is getty.target:
+# systemd enables the unit via [Install] WantedBy=getty.target, which
+# links it into getty.target.wants. On headless boot that target is
+# reached, so the GUI starts together with the tty1 autologin session.
+mkdir -p /etc/systemd/system/getty.target.wants
+ln -sf /etc/systemd/system/leonos-gui.service /etc/systemd/system/getty.target.wants/leonos-gui.service
+chmod 0644 /etc/systemd/system/leonos-gui.service 2>/dev/null || true
+
+# The nested compositor opens its X window on Xorg :99 (access control off
+# for the live session, local socket only). Create the demo state dir.
+mkdir -p /home/demo/.config
+
+# Binaries are copied into the ISO by scripts/build-iso.sh before lb build;
+# fail loudly here if they are missing (an ISO without GUI would boot to a
+# bare console after login, which is the defect this change fixes).
+for f in /usr/bin/leon-compositor /usr/bin/leon-shell /usr/bin/leon-privacy; do
+    [ -x "$f" ] || { echo "LEONOS_GUI_MISSING: $f" >&2; exit 1; }
+done
+chmod 0755 /usr/local/bin/leonos-session 2>/dev/null || true
+chmod 0644 /etc/systemd/system/leon-xorg.service 2>/dev/null || true
 
 echo "leonos-hardening hook done"

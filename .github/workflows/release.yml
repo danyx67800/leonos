@@ -37,6 +37,35 @@ jobs:
         with:
           tool-cache: false
 
+      - name: Install GUI build dependencies (compositor, shell, privacy)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            build-essential pkg-config clang libclang-dev cmake ninja-build g++ \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libegl1-mesa-dev libgles2-mesa-dev libgbm-dev libdrm-dev \
+            libinput-dev libudev-dev libseat-dev libfontconfig1-dev \
+            qt6-base-dev qt6-declarative-dev qt6-qpa-plugins \
+            qml6-module-qtqml qml6-module-qtqml-workerscript \
+            qml6-module-qtquick qml6-module-qtquick-window \
+            libgl1-mesa-dev dbus libglib2.0-bin
+
+      - name: Build GUI binaries for the live ISO
+        run: |
+          set -e
+          cargo build --release --locked --manifest-path compositor/Cargo.toml
+          test -x compositor/target/release/leon-compositor
+          ( CDPATH= cd shell && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build )
+          ( CDPATH= cd services/leon-privacy && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build )
+          stage=image/config/includes.chroot/usr/bin
+          mkdir -p "$stage" image/config/includes.chroot/usr/share/fonts/leonos
+          install -m 0755 compositor/target/release/leon-compositor "$stage/leon-compositor"
+          install -m 0755 shell/build/leon-shell "$stage/leon-shell"
+          install -m 0755 services/leon-privacy/build/leon-privacy "$stage/leon-privacy"
+          cp -r design/fonts/. image/config/includes.chroot/usr/share/fonts/leonos/
+          ls -l "$stage"
+
       - name: Build ISO
         env:
           LEONOS_VERSION: ${{ github.ref_name }}

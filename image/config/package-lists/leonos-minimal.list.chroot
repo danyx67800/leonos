@@ -2,8 +2,10 @@
 # prompt on amd64 and arm64. No desktop, no installer yet (Phase 3 / Phase 6).
 # Keep this list closed: every added package needs a line in
 # docs/ARCHITECTURE.md section 7 (licence, maintenance, size, reason).
-# Arch-specific packages use live-build conditionals (all lists are included
-# on every build, so per-arch files do not work).
+# Live GUI (post v0.1.4, docs/ARCHITECTURE.md): Xorg hosts the nested winit
+# compositor on vt7; Qt 6 runtime + Wayland plugin run the shell. Binaries
+# of leon-compositor/leon-shell/leon-privacy are copied into the ISO at
+# build time (scripts/build-iso.sh), they are not Debian packages.
 systemd
 systemd-sysv
 udev
@@ -22,6 +24,38 @@ locales
 console-setup
 keyboard-configuration
 firmware-linux-free
+# --- Live GUI runtime (nested session, see docs/ARCHITECTURE.md) ---
+xorg
+xserver-xorg-video-modesetting
+xserver-xorg-input-libinput
+xserver-xorg-input-evdev
+x11-xserver-utils
+xauth
+libegl1
+libgl1
+libgl1-mesa-dri
+libglx-mesa0
+libgbm1
+libdrm2
+libinput10
+libxkbcommon-x11-0
+libwayland-client0
+libqt6core6t64
+libqt6gui6
+libqt6qml6
+libqt6quick6
+libqt6dbus6
+libqt6network6
+qml6-module-qtquick
+qml6-module-qtqml
+qml6-module-qtqml-workerscript
+qml6-module-qtquick-window
+qt6-wayland
+qt6-qpa-plugins
+fontconfig
+fonts-dejavu-core
+dbus
+libglib2.0-bin
 #if ARCHITECTURES amd64
 grub-pc-bin
 grub-efi-amd64-bin
