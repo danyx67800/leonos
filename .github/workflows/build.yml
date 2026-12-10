@@ -76,8 +76,8 @@ jobs:
           cargo build --release --locked --manifest-path compositor/Cargo.toml
           cmp_build="$(pwd)/compositor/target/release/leon-compositor"
           test -x "$cmp_build"
-          ( CDPATH= cd shell && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build )
-          ( CDPATH= cd services/leon-privacy && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build )
+          ( cd shell && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build )
+          ( cd services/leon-privacy && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build )
           set +e
           stage=image/config/includes.chroot/usr/bin
           mkdir -p "$stage" image/config/includes.chroot/usr/share/fonts/leonos
