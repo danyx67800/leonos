@@ -10,8 +10,9 @@ Type=simple
 # the display listens on the local Unix socket only (-nolisten tcp):
 # only local processes can connect, and demo is the only live user.
 Environment=DISPLAY=:99
+ExecStartPre=/bin/rm -f /tmp/.X99-lock
 ExecStart=/usr/bin/Xorg :99 -br -ac -nolisten tcp vt7 -seat seat0
-ExecStartPost=/bin/sh -c 'sleep 1; xset -display :99 s off; xset -display :99 -dpms; xrandr -display :99 -s 1280x800 || true'
+ExecStartPost=/bin/sh -c 'sleep 1; xset -display :99 s off; xset -display :99 -dpms; xrandr -display :99 -s 1280x800; true'
 Restart=on-failure
 RestartSec=2
 

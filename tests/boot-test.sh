@@ -293,17 +293,20 @@ while [ "$(date +%s)" -lt "$DEADLINE" ]; do
         # plus PAM are slow. try_demo_login waits for real prompts.
         try_demo_login 180 || echo "demo login attempt failed"
         if grep -Fq 'LEONOS_LOGIN_OK' "$LOG" 2>/dev/null; then
-            LOGIN_OK=1; FOUND=1; break
+            # Do not break: the LEONOS_LOGIN_OK branch at the top of the
+            # loop runs the GUI check on the shell just opened.
+            LOGIN_OK=1; FOUND=1
+        else
+            # One retry: a stray Enter or a slow shell must not fail a
+            # good login. The loop then keeps watching the marker.
+            LOGIN_DONE=2
         fi
-        # One retry: a stray Enter or a slow shell must not fail a
-        # good login. The loop then keeps watching the marker.
-        LOGIN_DONE=2
     elif grep -Eq 'login:' "$LOG" 2>/dev/null && [ "$LOGIN_DONE" -eq 2 ]; then
         LOGIN_DONE=1
         echo "boot-test: retrying demo login"
         try_demo_login 180 || echo "demo login retry failed"
         if grep -Fq 'LEONOS_LOGIN_OK' "$LOG" 2>/dev/null; then
-            LOGIN_OK=1; FOUND=1; break
+            LOGIN_OK=1; FOUND=1
         fi
         LOGIN_DONE=3
     fi

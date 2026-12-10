@@ -28,5 +28,5 @@ exec dbus-run-session -- sh -c '
   done
   echo "LEONOS_PRIVACY_OK"
   echo "LEONOS_GUI_STARTING"
-  LEONOS_FONT_DIR=/usr/share/fonts/leonos QT_QPA_PLATFORM=wayland exec /usr/bin/leon-compositor --command /usr/bin/leon-shell
+  LEONOS_FONT_DIR=/usr/share/fonts/leonos QT_QPA_PLATFORM=wayland WINIT_UNIX_BACKEND=x11 exec /usr/bin/leon-compositor --command /usr/bin/leon-shell
 '

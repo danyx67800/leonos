@@ -47,8 +47,8 @@ if [ -f /etc/default/grub ]; then
 fi
 
 # Live autologin on tty1 and the Xorg display. The graphical session runs
-# as a systemd service for demo (leonos-gui.service, enabled only for
-# tty1 via getty.target.wants) — not as the login shell, so the serial
+# as a systemd service for demo (leonos-gui.service, enabled in
+# multi-user.target.wants) — not as the login shell, so the serial
 # login (bash) used by the boot test remains fully usable.
 # LIVE ONLY: the installer removes the autologin override, the session
 # symlink and the unit files from the installed system.
@@ -61,12 +61,12 @@ EOF
 chmod 0644 /etc/systemd/system/getty@tty1.service.d/override.conf || true
 systemctl enable leon-xorg.service >/dev/null 2>&1 || \
     ln -sf /etc/systemd/system/leon-xorg.service /etc/systemd/system/multi-user.target.wants/leon-xorg.service
-# leonos-gui.service is enabled only when the target is getty.target:
-# systemd enables the unit via [Install] WantedBy=getty.target, which
-# links it into getty.target.wants. On headless boot that target is
-# reached, so the GUI starts together with the tty1 autologin session.
-mkdir -p /etc/systemd/system/getty.target.wants
-ln -sf /etc/systemd/system/leonos-gui.service /etc/systemd/system/getty.target.wants/leonos-gui.service
+# leonos-gui.service is enabled in multi-user.target.wants: the default
+# target is graphical.target, which pulls in multi-user.target, so the
+# GUI starts at boot. (getty.target is never the default target, so a
+# WantedBy=getty.target link would never start it.)
+mkdir -p /etc/systemd/system/multi-user.target.wants
+ln -sf /etc/systemd/system/leonos-gui.service /etc/systemd/system/multi-user.target.wants/leonos-gui.service
 chmod 0644 /etc/systemd/system/leonos-gui.service 2>/dev/null || true
 
 # The nested compositor opens its X window on Xorg :99 (access control off

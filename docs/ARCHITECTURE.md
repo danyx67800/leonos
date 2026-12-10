@@ -236,7 +236,8 @@ Ora la ISO live avvia la GUI in automatico:
 - All’avvio, systemd fa login automatico come `demo` su `tty1` (solo
   live; il login seriale con password resta disponibile per i test). La
   shell di login di `demo` resta `/bin/bash`. La sessione grafica è il
-  servizio `leonos-gui.service` (utente `demo`), che avvia
+  servizio `leonos-gui.service` (utente `demo`, abilitato in
+  `multi-user.target.wants`), che avvia
   `/usr/local/bin/leonos-session`: `dbus-run-session` → `leon-privacy` →
   compositor con `--command leon-shell`. Così il login seriale resta
   una shell normale e può provare la sessione.
@@ -246,8 +247,9 @@ Ora la ISO live avvia la GUI in automatico:
   sua home. Xorg resta come pacchetto del sistema, nessun servizio.
   La sessione dell’utente installato arriva con greetd (Fase 3, non
   ancora implementato).
-- Verifica: il boot test, dopo il login seriale `demo`, controlla via
-  D-Bus che `org.leonos.Privacy` risponda e prende uno screenshot QMP
+- Verifica: il boot test, dopo il login seriale `demo`, interroga il
+  journal del servizio GUI per i marcatori di sessione e prende uno
+  screenshot QMP
   della GUI (`boot-<arch>-shot.ppm`), caricato come artefatto CI.
   La GUI in QEMU non prova fluidità, input reale o DRM: resta
   `NOT VERIFIED` finché non provata in UTM/hardware.
