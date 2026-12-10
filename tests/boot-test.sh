@@ -167,8 +167,8 @@ send("demo")
 if not read_until(b"demo@"):
     sys.exit(1)
 buf = b""
-send("id; echo LEONOS_LOGIN_OK")
-ok = read_until(b"LEONOS_LOGIN_OK")
+send("id; echo LEONOS_LOGIN_OK; getent passwd user || echo LEONOS_NO_DEFAULT_USER")
+ok = read_until(b"LEONOS_LOGIN_OK") and read_until(b"LEONOS_NO_DEFAULT_USER")
 ss.close()
 print("login marker:", "seen" if ok else "missing", flush=True)
 sys.exit(0 if ok else 1)

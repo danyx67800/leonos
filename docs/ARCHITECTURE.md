@@ -206,6 +206,13 @@ live-build. L'utente non è copiato nel sistema installato: l'installer crea
 l'account reale scelto dall'utente (Fase 6). `sudo` non è incluso nella ISO
 minima, quindi `demo` non ha privilegi di amministratore.
 
+Correzione post v0.1.3 (2026-12-10): il login mostrava ancora `user` come
+utente predefinito. `user` è il nome utente live predefinito di Debian
+live-build/live-config (manuale Debian Live, sezione 10.1): senza
+`username=` nei parametri di boot, live-boot crea `user` a ogni avvio
+accanto a `demo`. La ISO imposta ora `username=demo` nei parametri live,
+così l'unico utente predefinito proposto al login è `demo`.
+
 ### Stato Fase 3 (2026-12-09)
 
 - `compositor/`: scheletro Smithay 0.7.0 (derivato dall'esempio `smallvil`, MIT,
