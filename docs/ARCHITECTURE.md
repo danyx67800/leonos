@@ -239,10 +239,11 @@ Ora la ISO live avvia la GUI in automatico:
   shell di login di una console fisica è `/usr/local/bin/leonos-session`:
   Xorg `:99` → `dbus-run-session` → `leon-privacy` → compositor con
   `--command leon-shell`, tutto come `demo` dentro la sessione logind,
-  che crea `/run/user/<uid>` per l’utente. I marcatori di sessione
+  che crea `/run/user/<uid>` per l’utente. Lo stesso script smista per
+  terminale: console seriale (`ttyS*`/`ttyAMA*`) → shell bash normale
+  per i test, console fisica → sessione grafica. I marcatori di sessione
   (`LEONOS_PRIVACY_OK`, `LEONOS_GUI_STARTING`) vanno nel journal della
-  sessione utente (`user@1000.service`). Il login seriale con password
-  usa una shell bash normale e resta disponibile per i test.
+  sessione utente (`user@1000.service`).
 - Il compositor winit apre la sua finestra X su `:99` e disegna la
   shell a tutto schermo: la GUI resta visibile sullo schermo fisico e
   nello screenshot QMP del boot test. Nessun servizio root per la GUI;

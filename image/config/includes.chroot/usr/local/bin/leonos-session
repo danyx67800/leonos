@@ -1,12 +1,17 @@
 #!/bin/sh
 # LeonOS live GUI session. This script is the login shell of the live
-# user `demo` on a physical console (tty1 autologin): logind gives it a
+# user `demo`. On a physical console (tty1 autologin) logind gives it a
 # session, /run/user/<uid> and the right to take the VT, so Xorg :99 can
-# run as `demo` on vt7 and host the nested winit compositor. The serial
-# login gets a plain bash shell instead (see hook 0100, serial-autologin).
+# run as `demo` on vt7 and host the nested winit compositor. On a serial
+# console (ttyS*/ttyAMA*) it hands over to a plain bash shell instead,
+# so the boot test can log in there and probe the user session journal.
 # Markers go to stdout (the session journal); names must stay stable
 # (tests/boot-test.sh probes them in the user@1000 journal).
 set -eu
+
+case "$(tty 2>/dev/null || true)" in
+  /dev/ttyS*|/dev/ttyAMA*) exec /bin/bash ;;
+esac
 
 DISPLAY=:99
 export DISPLAY
