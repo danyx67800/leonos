@@ -63,7 +63,7 @@ jobs:
           install -m 0755 compositor/target/release/leon-compositor "$stage/leon-compositor"
           install -m 0755 shell/build/leon-shell "$stage/leon-shell"
           install -m 0755 services/leon-privacy/build/leon-privacy "$stage/leon-privacy"
-          cp -r design/fonts/. image/config/includes.chroot/usr/share/fonts/leonos/
+          cp -a design/fonts/. image/config/includes.chroot/usr/share/fonts/leonos/
           ls -l "$stage"
 
       - name: Build ISO
