@@ -131,17 +131,47 @@ try_demo_login() {
     # Log in on the serial console as the live demo user and run `id`.
     # The marker proves authentication really succeeded: a login prompt
     # alone is not proof (v0.1.1 had a prompt but no usable account).
+    # Expect-based: blind timed sends lose lines while getty or the
+    # shell is not reading yet (seen on arm64/TCG: the command line
+    # arrived truncated as a bare `i`). Wait for each real prompt.
     python3 - "$SERIAL_SOCK" <<'PYEOF'
-import socket, sys, time
+import socket, sys
 sock_path = sys.argv[1]
 ss = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-ss.settimeout(10)
+ss.settimeout(180)
 ss.connect(sock_path)
-for line in ("demo", "demo", "id; echo LEONOS_LOGIN_OK"):
+buf = b""
+def read_until(needle, timeout=180):
+    global buf
+    ss.settimeout(timeout)
+    while needle not in buf:
+        try:
+            chunk = ss.recv(4096)
+        except socket.timeout:
+            print("timeout waiting for:", needle, flush=True)
+            return False
+        if not chunk:
+            print("serial closed waiting for:", needle, flush=True)
+            return False
+        buf += chunk
+    return True
+def send(line):
+    print("serial send:", line, flush=True)
     ss.sendall((line + "\r").encode())
-    print("serial sent:", line if line != "demo" or line == "demo" else line)
-    time.sleep(3)
+# Username: getty is already waiting (the caller saw `login:` in the log).
+send("demo")
+if not read_until(b"Password:"):
+    sys.exit(1)
+buf = b""
+send("demo")
+if not read_until(b"demo@"):
+    sys.exit(1)
+buf = b""
+send("id; echo LEONOS_LOGIN_OK")
+ok = read_until(b"LEONOS_LOGIN_OK")
 ss.close()
+print("login marker:", "seen" if ok else "missing", flush=True)
+sys.exit(0 if ok else 1)
 PYEOF
 }
 
@@ -187,9 +217,24 @@ while [ "$(date +%s)" -lt "$DEADLINE" ]; do
     if grep -Eq 'login:' "$LOG" 2>/dev/null && [ "$LOGIN_DONE" -eq 0 ]; then
         LOGIN_DONE=1
         echo "boot-test: login prompt seen, trying demo login"
-        try_demo_login || echo "demo login attempt failed to send"
-        sleep 5
-        continue
+        # Login gets its own budget on top of the boot timeout: on
+        # arm64/TCG the boot itself eats most of the 600s, and getty
+        # plus PAM are slow. try_demo_login waits for real prompts.
+        try_demo_login 180 || echo "demo login attempt failed"
+        if grep -Fq 'LEONOS_LOGIN_OK' "$LOG" 2>/dev/null; then
+            LOGIN_OK=1; FOUND=1; break
+        fi
+        # One retry: a stray Enter or a slow shell must not fail a
+        # good login. The loop then keeps watching the marker.
+        LOGIN_DONE=2
+    elif grep -Eq 'login:' "$LOG" 2>/dev/null && [ "$LOGIN_DONE" -eq 2 ]; then
+        LOGIN_DONE=1
+        echo "boot-test: retrying demo login"
+        try_demo_login 180 || echo "demo login retry failed"
+        if grep -Fq 'LEONOS_LOGIN_OK' "$LOG" 2>/dev/null; then
+            LOGIN_OK=1; FOUND=1; break
+        fi
+        LOGIN_DONE=3
     fi
     if ! kill -0 "$QPID" 2>/dev/null; then
         break
