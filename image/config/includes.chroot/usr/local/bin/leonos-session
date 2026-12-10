@@ -14,10 +14,17 @@ XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XDG_RUNTIME_DIR
 # A plain systemd service (no logind session) has no runtime dir, so
 # dbus-run-session and the compositor socket have nowhere to live.
+# The dir must belong to demo and be 0700, or dbus refuses to use it.
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
 chmod 0700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
-# Wait for Xorg :99 before opening a window on it.
-[ -S /tmp/.X11-unix/X99 ] || sleep 2
+# Wait until Xorg :99 accepts connections, not just its socket file:
+# Xorg creates the socket early, before the display is usable.
+_i=0
+until xdpyinfo -display :99 >/dev/null 2>&1; do
+  _i=$((_i + 1))
+  [ "$_i" -lt 100 ] || { echo "LEONOS_XORG_FAIL"; exit 1; }
+  sleep 0.2
+done
 
 # Session bus for leon-privacy <-> leon-shell.
 exec dbus-run-session -- sh -c '

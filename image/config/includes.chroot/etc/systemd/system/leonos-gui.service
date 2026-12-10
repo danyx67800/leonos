@@ -7,6 +7,8 @@ Wants=leon-xorg.service
 Type=simple
 User=demo
 Environment=DISPLAY=:99
+RuntimeDirectory=user/1000
+RuntimeDirectoryMode=0700
 ExecStart=/usr/local/bin/leonos-session
 Restart=on-failure
 RestartSec=2

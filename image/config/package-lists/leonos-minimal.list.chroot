@@ -30,6 +30,7 @@ xserver-xorg-video-modesetting
 xserver-xorg-input-libinput
 xserver-xorg-input-evdev
 x11-xserver-utils
+x11-utils
 xauth
 libegl1
 libgl1

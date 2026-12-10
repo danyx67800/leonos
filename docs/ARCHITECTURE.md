@@ -139,6 +139,7 @@ Ogni nuova dipendenza va registrata **prima** dell'adozione: licenza, manutenzio
 | greetd | MIT | attivo | piccolo | Login manager | 3 |
 | Qt 6 Wayland platform plugin (`qt6-wayland`, Debian main) | LGPL-3.0 | Qt / Debian | ~1 MB | Plugin Qt per eseguire la shell su Wayland | live GUI |
 | Xorg modesetting + librerie X11/XCB runtime (Debian main) | MIT/X11 | freedesktop, stabile | decine di MB | Display X reale (vt7) per il compositor winit annidato nella ISO live; la finestra si vede sullo schermo | live GUI |
+| x11-utils (`xdpyinfo`, Debian main) | MIT/X11 | freedesktop, stabile | ~1 MB | Attesa che Xorg :99 accetti connessioni prima di avviare il compositor | live GUI |
 | Firefox ESR (Debian) | MPL-2.0 | Mozilla/Debian security team | ~ 200 MB | Browser predefinito | 4 |
 | Flatpak + xdg-desktop-portal | LGPL-2.1 / MIT | Flatpak community / Debian | moderata | Sandbox app + permessi | 5 |
 | minisign | ISC | jedisct1 | piccolo binario | Firma manifest OTA (ed25519) | 7 |
@@ -239,7 +240,8 @@ Ora la ISO live avvia la GUI in automatico:
   servizio `leonos-gui.service` (utente `demo`, abilitato in
   `multi-user.target.wants`), che avvia
   `/usr/local/bin/leonos-session` (crea `/run/user/<uid>` 0700 per
-  l’utente `demo` quando manca): `dbus-run-session` → `leon-privacy` →
+  l’utente `demo` quando manca e attende che Xorg :99 accetti
+  connessioni): `dbus-run-session` → `leon-privacy` →
   compositor con `--command leon-shell`. Così il login seriale resta
   una shell normale e può provare la sessione.
 - Nel sistema installato la sessione è **spenta**: l’installer rimuove
