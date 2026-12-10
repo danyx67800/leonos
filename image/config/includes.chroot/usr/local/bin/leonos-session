@@ -25,7 +25,12 @@ mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
 chmod 0700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 
 rm -f /tmp/.X99-lock
-/usr/bin/Xorg :99 -br -ac -nolisten tcp vt7 -seat seat0 >/tmp/leonos-xorg.log 2>&1 &
+# Take the VT first: logind grants the controlling session, so Xorg as
+# `demo` may open vt7 instead of dying with "Cannot open virtual console".
+loginctl attach "$XDG_SESSION_ID" seat0 2>/dev/null || true
+chvt 7 2>/dev/null || true
+sleep 1
+/usr/bin/Xorg :99 -br -ac -nolisten tcp -keeptty vt7 -seat seat0 >/tmp/leonos-xorg.log 2>&1 &
 xorg_pid=$!
 trap 'kill "$xorg_pid" 2>/dev/null || true' EXIT INT TERM
 

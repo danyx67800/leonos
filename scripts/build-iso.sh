@@ -18,7 +18,12 @@ if ! command -v lb >/dev/null 2>&1; then
     exit 2
 fi
 
-export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}"
+# SOURCE_DATE_EPOCH must be a valid non-negative integer; an empty or
+# ISO-datetime value makes live-build fail ("invalid time value").
+case "${SOURCE_DATE_EPOCH:-}" in
+    ''|*[!0-9]*) SOURCE_DATE_EPOCH="$(git log -1 --format=%ct 2>/dev/null || echo 0)" ;;
+esac
+export SOURCE_DATE_EPOCH
 
 # ISO name uses the release version when provided (release workflow passes
 # the tag version); local/main builds keep the legacy phase1 name.

@@ -90,16 +90,12 @@ jobs:
           file "$stage"/* || true
 
       - name: Build ISO (Linux only)
-        env:
-          SOURCE_DATE_EPOCH: "${{ github.event.repository.pushed_at || 0 }}"
         run: |
           chmod +x scripts/build-iso.sh tests/boot-test.sh
-          if [ -n "$SOURCE_DATE_EPOCH" ] && [ "$SOURCE_DATE_EPOCH" != "0" ]; then
-            export SOURCE_DATE_EPOCH
-          else
-            SDE=$(git log -1 --format=%ct)
-            export SOURCE_DATE_EPOCH="$SDE"
-          fi
+          # Epoch seconds of the last commit. pushed_at is an ISO datetime
+          # and invalid here; live-build fails on it.
+          SDE=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH="$SDE"
           docker run --rm --privileged -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" -v "$PWD:/work" -w /work debian:trixie bash -euc 'apt-get update && apt-get install -y live-build debootstrap debian-archive-keyring && chmod +x scripts/build-iso.sh && ./scripts/build-iso.sh "${{ matrix.arch }}"'
 
       - name: Verify ISO name and live VERSION
