@@ -226,7 +226,7 @@ for cmd in [
     "loginctl list-sessions --no-legend; echo LEONOS_XSESS_$?",
     "cat /run/user/1000/leonos-gui.markers /tmp/leonos-gui.markers 2>&1",
     "journalctl --no-pager -n 40 | tail -40",
-    "cat /tmp/leonos-xorg.log /tmp/leonos-privacy.log 2>&1 | tail -30",
+    "cat /run/user/1000/leonos-xorg.log /tmp/leonos-xorg.log /tmp/leonos-privacy.log 2>&1 | tail -40",
     "ls -l /tmp/.X11-unix/ /run/user/1000/ 2>&1 | head -20",
     "pgrep -a leon-compositor; pgrep -a leon-shell; echo LEONOS_PROC_DONE",
 ]:

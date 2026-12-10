@@ -52,7 +52,7 @@ until xdpyinfo -display :99 >/dev/null 2>&1; do
   _i=$((_i + 1))
   if [ "$_i" -ge 150 ]; then
     echo "LEONOS_XORG_FAIL"
-    cat /tmp/leonos-xorg.log 2>/dev/null || true
+    cat "$XDG_RUNTIME_DIR/leonos-xorg.log" /tmp/leonos-xorg.log 2>/dev/null || true
     exit 1
   fi
   sleep 0.2

@@ -12,6 +12,13 @@ Type=simple
 # session (leonos-session). Access control is off (-ac) but the
 # display listens on the local Unix socket only (-nolisten tcp).
 Environment=DISPLAY=:99
+# Log Xorg where `demo` can read it: the boot test (serial login as
+# demo, no journal groups) must see why Xorg stops. /run/user/1000 is
+# created by the demo logind session; append creates the log if the
+# session has not started yet (systemd creates the parent dir? no:
+# the file appears once the runtime dir exists, which is at tty1 login).
+StandardOutput=append:/run/user/1000/leonos-xorg.log
+StandardError=append:/run/user/1000/leonos-xorg.log
 ExecStartPre=/bin/rm -f /tmp/.X99-lock
 ExecStart=/usr/bin/Xorg :99 -br -ac -nolisten tcp vt7 -seat seat0
 ExecStartPost=/bin/sh -c 'sleep 1; xset -display :99 s off; xset -display :99 -dpms; xrandr -display :99 -s 1280x800; true'

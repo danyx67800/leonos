@@ -214,7 +214,7 @@ utente predefinito. `user` è il nome utente live predefinito di Debian
 live-build/live-config (manuale Debian Live, sezione 10.1): senza
 `username=` nei parametri di boot, live-boot crea `user` a ogni avvio
 accanto a `demo`. La ISO imposta ora `username=demo` nei parametri live,
-così l'unico utente predefinito proposto al login è `demo`.
+  così l'unico utente predefinito proposto al login è `demo`.
 
 ### GUI live (post v0.1.4, 2026-12-10)
 
@@ -248,7 +248,10 @@ Ora la ISO live avvia la GUI in automatico:
   rimuove solo il servizio display). I marcatori di sessione
   (`LEONOS_PRIVACY_OK`, `LEONOS_GUI_STARTING`) vanno nel journal della
   sessione utente (`user@1000.service`) e, per ridondanza, in un file
-  in `/run/user/<uid>` leggibile dal login seriale.
+  in `/run/user/<uid>` leggibile dal login seriale. Il servizio display
+  scrive il proprio log Xorg in `/run/user/<uid>/leonos-xorg.log` per la
+  stessa ragione: `demo` senza gruppi di journal non può leggere il
+  journal di sistema, e il boot test deve vedere perché Xorg si ferma.
 - Il compositor winit apre la sua finestra X su `:99` e disegna la
   shell a tutto schermo: la GUI resta visibile sullo schermo fisico e
   nello screenshot QMP del boot test. Nessun servizio root per la GUI;
@@ -260,7 +263,7 @@ Ora la ISO live avvia la GUI in automatico:
   ancora implementato).
 - Verifica: il boot test, dopo il login seriale `demo`, controlla il
   journal della sessione utente e il file marcatore per i marcatori di
-  sessione e prende uno
+  sessione, legge il log Xorg in `/run/user/<uid>` e prende uno
   screenshot QMP
   della GUI (`boot-<arch>-shot.ppm`), caricato come artefatto CI.
   La GUI in QEMU non prova fluidità, input reale o DRM: resta
