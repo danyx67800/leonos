@@ -221,6 +221,21 @@ send("")
 if not read_until(b"demo@"):
     ss.close(); sys.exit(1)
 buf = b""
+# Diagnostics first: print service states and last journal lines so a
+# failure shows why, in the serial log uploaded as an artifact.
+for cmd in [
+    "systemctl is-active leon-xorg.service leonos-gui.service; echo LEONOS_XACTIVE_$?",
+    "systemctl is-enabled leon-xorg.service leonos-gui.service; echo LEONOS_XENABLE_$?",
+    "journalctl -u leon-xorg.service --no-pager -n 30 | tail -30",
+    "journalctl -u leonos-gui.service --no-pager -n 30 | tail -30",
+    "ls -l /tmp/.X11-unix/ /run/user/1000/ 2>&1 | head -20",
+]:
+    send(cmd)
+    okd = read_until(b"demo@", timeout=60)
+    buf = b""
+    if not okd:
+        print("diag timeout:", cmd[:40], flush=True)
+        break
 send("journalctl -u leonos-gui.service --no-pager -g LEONOS_PRIVA''CY_OK | tail -1")
 ok = read_until(b"LEONOS_PRIVACY_OK")
 send("journalctl -u leonos-gui.service --no-pager -g LEONOS_GUI_START''ING | tail -1")
@@ -293,9 +308,17 @@ while [ "$(date +%s)" -lt "$DEADLINE" ]; do
         # plus PAM are slow. try_demo_login waits for real prompts.
         try_demo_login 180 || echo "demo login attempt failed"
         if grep -Fq 'LEONOS_LOGIN_OK' "$LOG" 2>/dev/null; then
-            # Do not break: the LEONOS_LOGIN_OK branch at the top of the
-            # loop runs the GUI check on the shell just opened.
-            LOGIN_OK=1; FOUND=1
+            LOGIN_OK=1; FOUND=1; LOGIN_DONE=4
+            echo "boot-test: login OK, checking live GUI service"
+            try_gui_check || echo "GUI check failed (markers or timeout)"
+            screendump || echo "final screendump failed"
+            ls -l "$SHOT" 2>/dev/null || true
+            # The GUI markers also land in the serial log when the
+            # journal mirrors stdout; accept either proof.
+            if [ -f "$LOG" ] && grep -Fq 'LEONOS_PRIVACY_OK' "$LOG" 2>/dev/null && grep -Fq 'LEONOS_GUI_STARTING' "$LOG" 2>/dev/null; then
+                GUI_OK=1
+            fi
+            break
         else
             # One retry: a stray Enter or a slow shell must not fail a
             # good login. The loop then keeps watching the marker.
@@ -306,7 +329,15 @@ while [ "$(date +%s)" -lt "$DEADLINE" ]; do
         echo "boot-test: retrying demo login"
         try_demo_login 180 || echo "demo login retry failed"
         if grep -Fq 'LEONOS_LOGIN_OK' "$LOG" 2>/dev/null; then
-            LOGIN_OK=1; FOUND=1
+            LOGIN_OK=1; FOUND=1; LOGIN_DONE=4
+            echo "boot-test: login OK (retry), checking live GUI service"
+            try_gui_check || echo "GUI check failed (markers or timeout)"
+            screendump || echo "final screendump failed"
+            ls -l "$SHOT" 2>/dev/null || true
+            if [ -f "$LOG" ] && grep -Fq 'LEONOS_PRIVACY_OK' "$LOG" 2>/dev/null && grep -Fq 'LEONOS_GUI_STARTING' "$LOG" 2>/dev/null; then
+                GUI_OK=1
+            fi
+            break
         fi
         LOGIN_DONE=3
     fi

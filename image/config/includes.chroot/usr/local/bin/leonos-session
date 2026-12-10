@@ -12,6 +12,12 @@ XAUTHORITY="${XAUTHORITY:-/home/demo/.Xauthority}"
 export XAUTHORITY
 XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XDG_RUNTIME_DIR
+# A plain systemd service (no logind session) has no runtime dir, so
+# dbus-run-session and the compositor socket have nowhere to live.
+mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
+chmod 0700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
+# Wait for Xorg :99 before opening a window on it.
+[ -S /tmp/.X11-unix/X99 ] || sleep 2
 
 # Session bus for leon-privacy <-> leon-shell.
 exec dbus-run-session -- sh -c '

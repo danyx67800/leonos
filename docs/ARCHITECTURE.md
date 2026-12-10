@@ -238,7 +238,8 @@ Ora la ISO live avvia la GUI in automatico:
   shell di login di `demo` resta `/bin/bash`. La sessione grafica è il
   servizio `leonos-gui.service` (utente `demo`, abilitato in
   `multi-user.target.wants`), che avvia
-  `/usr/local/bin/leonos-session`: `dbus-run-session` → `leon-privacy` →
+  `/usr/local/bin/leonos-session` (crea `/run/user/<uid>` 0700 per
+  l’utente `demo` quando manca): `dbus-run-session` → `leon-privacy` →
   compositor con `--command leon-shell`. Così il login seriale resta
   una shell normale e può provare la sessione.
 - Nel sistema installato la sessione è **spenta**: l’installer rimuove
