@@ -15,16 +15,32 @@ esac
 
 DISPLAY=:99
 export DISPLAY
-XAUTHORITY="${XAUTHORITY:-/home/demo/.Xauthority}"
-export XAUTHORITY
+# In a logind session XAUTHORITY already points at the session file;
+# with -ac Xorg ignores it, but nested clients (xdpyinfo, xset) must use
+# the same value, never a stale ~/.Xauthority from a previous boot.
+if [ -n "${XAUTHORITY:-}" ] && [ -f "$XAUTHORITY" ]; then
+  export XAUTHORITY
+else
+  XAUTHORITY="/home/demo/.Xauthority"
+  export XAUTHORITY
+fi
 XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XDG_RUNTIME_DIR
 # A plain service has no runtime dir, but a logind session does; keep the
 # fallback so a session started by hand still works.
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
 chmod 0700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
-
-rm -f /tmp/.X99-lock
+# Marker file for the boot test: same session markers, in a file the
+# serial login can read without journal group membership. 0700 dir +
+# owner-only file: only `demo` can read it.
+MARKER_FILE="$XDG_RUNTIME_DIR/leonos-gui.markers"
+: > "$MARKER_FILE" 2>/dev/null || MARKER_FILE="/tmp/leonos-gui.markers"
+export MARKER_FILE
+chmod 0600 "$MARKER_FILE" 2>/dev/null || true
+# NOTE: never `rm /tmp/.X99-lock` here: the lock belongs to the root
+# Xorg service; as `demo` the rm fails and `set -eu` would kill the
+# session before the GUI starts (seen on amd64). The service removes
+# its own stale lock in ExecStartPre.
 # Xorg :99 runs as a root display service (leon-xorg.service): only root
 # may take vt7 here. This session only waits for it. The GUI itself
 # (dbus, privacy, compositor, shell) runs as `demo` below.
@@ -60,5 +76,6 @@ dbus-run-session -- sh -c '
   done
   echo "LEONOS_PRIVACY_OK"
   echo "LEONOS_GUI_STARTING"
+  printf "%s\n" "LEONOS_PRIVACY_OK" "LEONOS_GUI_STARTING" >> "$MARKER_FILE" 2>/dev/null || true
   LEONOS_FONT_DIR=/usr/share/fonts/leonos QT_QPA_PLATFORM=wayland WINIT_UNIX_BACKEND=x11 exec /usr/bin/leon-compositor --command /usr/bin/leon-shell
 '

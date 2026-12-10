@@ -243,9 +243,12 @@ Ora la ISO live avvia la GUI in automatico:
   `--command leon-shell`, tutto come `demo` dentro la sessione logind,
   che crea `/run/user/<uid>` per l’utente. Lo stesso script smista per
   terminale: console seriale (`ttyS*`/`ttyAMA*`) → shell bash normale
-  per i test, console fisica → sessione grafica. I marcatori di sessione
+  per i test, console fisica → sessione grafica. Lo script punta anche
+  `XAUTHORITY` sulla sessione logind e non tocca il lock di Xorg (lo
+  rimuove solo il servizio display). I marcatori di sessione
   (`LEONOS_PRIVACY_OK`, `LEONOS_GUI_STARTING`) vanno nel journal della
-  sessione utente (`user@1000.service`).
+  sessione utente (`user@1000.service`) e, per ridondanza, in un file
+  in `/run/user/<uid>` leggibile dal login seriale.
 - Il compositor winit apre la sua finestra X su `:99` e disegna la
   shell a tutto schermo: la GUI resta visibile sullo schermo fisico e
   nello screenshot QMP del boot test. Nessun servizio root per la GUI;
@@ -255,8 +258,9 @@ Ora la ISO live avvia la GUI in automatico:
   sua home. Xorg resta come pacchetto del sistema, nessun servizio.
   La sessione dell’utente installato arriva con greetd (Fase 3, non
   ancora implementato).
-- Verifica: il boot test, dopo il login seriale `demo`, interroga il
-  journal della sessione utente per i marcatori di sessione e prende uno
+- Verifica: il boot test, dopo il login seriale `demo`, controlla il
+  journal della sessione utente e il file marcatore per i marcatori di
+  sessione e prende uno
   screenshot QMP
   della GUI (`boot-<arch>-shot.ppm`), caricato come artefatto CI.
   La GUI in QEMU non prova fluidità, input reale o DRM: resta

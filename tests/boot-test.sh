@@ -222,12 +222,13 @@ buf = b""
 # Diagnostics first: print service states and last journal lines so a
 # failure shows why, in the serial log uploaded as an artifact.
 for cmd in [
-    "systemctl --user is-active; echo LEONOS_XACTIVE_$?",
+    "systemctl is-active leon-xorg.service; echo LEONOS_XACTIVE_$?",
     "loginctl list-sessions --no-legend; echo LEONOS_XSESS_$?",
-    "systemctl status user@1000.service --no-pager -n 5 | head -12",
+    "cat /run/user/1000/leonos-gui.markers /tmp/leonos-gui.markers 2>&1",
     "journalctl --no-pager -n 40 | tail -40",
     "cat /tmp/leonos-xorg.log /tmp/leonos-privacy.log 2>&1 | tail -30",
     "ls -l /tmp/.X11-unix/ /run/user/1000/ 2>&1 | head -20",
+    "pgrep -a leon-compositor; pgrep -a leon-shell; echo LEONOS_PROC_DONE",
 ]:
     send(cmd)
     okd = read_until(b"demo@", timeout=60)
@@ -235,10 +236,14 @@ for cmd in [
     if not okd:
         print("diag timeout:", cmd[:40], flush=True)
         break
-send("journalctl --no-pager -g LEONOS_PRIVA''CY_OK | tail -1")
+send("cat /run/user/1000/leonos-gui.markers 2>/dev/null || cat /tmp/leonos-gui.markers 2>/dev/null; echo LEONOS_MARKER_READ")
 ok = read_until(b"LEONOS_PRIVACY_OK")
-send("journalctl --no-pager -g LEONOS_GUI_START''ING | tail -1")
 ok2 = read_until(b"LEONOS_GUI_STARTING")
+if not (ok and ok2):
+    send("journalctl --no-pager -g LEONOS_PRIVA''CY_OK | tail -1")
+    ok = read_until(b"LEONOS_PRIVACY_OK")
+    send("journalctl --no-pager -g LEONOS_GUI_START''ING | tail -1")
+    ok2 = read_until(b"LEONOS_GUI_STARTING")
 ss.close()
 print("gui marker:", "seen" if (ok and ok2) else "missing", flush=True)
 sys.exit(0 if (ok and ok2) else 1)
