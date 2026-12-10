@@ -184,6 +184,18 @@ Spazio runner ~14 GB: la build libera spazio prima di live-build
 (azione `jlumbroso/free-disk-space` pinnata a SHA) e usa cache apt dove possibile.
 Limite job 6h: build e boot test sono job separati collegati da artefatti.
 
+### Nome file ISO (correzione post v0.1.2, 2026-12-10)
+
+Nelle release v0.1.1 e v0.1.2 il nome del file ISO era sempre
+`leonos-0.1.0-phase1-<arch>.iso`, anche se il contenuto era nuovo: il nome
+suggeriva una ISO vecchia. Da questa correzione il nome della ISO usa la
+versione del tag: `leonos-<versione>-<arch>.iso` (senza `v`, senza suffisso
+`phase1`). Senza tag (build di `main`), il nome usa `0.1.0-phase1` come prima.
+La stessa regola vale per `/etc/leonos-release` dentro la ISO:
+`VERSION="<versione-tag o 0.1.0>"`. Nel sistema installato, l'installer
+copia `VERSION` dal file `/etc/leonos-release` del rootfs live quando il
+formato è valido; se non lo è, usa `0.1.0`.
+
 ### Utente demo live (correzione post v0.1.1, 2026-12-10)
 
 La ISO v0.1.1 non aveva nessun utente utilizzabile: root bloccato e nessun

@@ -54,6 +54,7 @@ Chiavi private di firma: **mai nel repo**. Vivono solo come secret dell'Environm
 ### 3.1 Installer (Fase 6)
 
 - LUKS2 su tutto il root (btrfs `@`/`@home`), Argon2id. `/boot` resta fuori da LUKS per compatibilità con GRUB; kernel e initrd non contengono dati utente. La manomissione di `/boot` è rilevabile solo con Secure Boot, non ancora integrato (limite dichiarato).
+- Nome ISO e versione: il nome file della ISO di release usa la versione del tag (`leonos-<versione>-<arch>.iso`) e `/etc/leonos-release` nella ISO riporta la stessa `VERSION`. Nel sistema installato l'installer copia `VERSION` dal rootfs live se il formato (`x.y.z`) è valido, altrimenti usa `0.1.0`. Un nome che non corrisponde al tag è un difetto di release: impedisce all'utente di distinguere ISO diverse.
 - Utente demo live: la ISO di prova crea l'utente `demo` (password `demo`) solo per la sessione live. Non è presente nel sistema installato (l'installer crea l'account reale), non ha `sudo` nella ISO minima e root resta bloccato. Chiunque tenga la ISO può entrare come `demo`; i dati della sessione live non vanno trattati come privati.
 - Recovery key: seconda chiave LUKS generata, scritta una volta su file 0600. Senza di essa il disco non si recupera.
 - Account: root bloccato (`passwd -l root`), l'utente installato è in `sudo`; SSH non abilitato.

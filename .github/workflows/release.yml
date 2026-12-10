@@ -38,11 +38,14 @@ jobs:
           tool-cache: false
 
       - name: Build ISO
+        env:
+          LEONOS_VERSION: ${{ github.ref_name }}
         run: |
           chmod +x scripts/build-iso.sh
           SDE=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH="$SDE"
-          docker run --rm --privileged -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" -v "$PWD:/work" -w /work debian:trixie bash -euc 'apt-get update && apt-get install -y live-build debootstrap debian-archive-keyring && ./scripts/build-iso.sh "${{ matrix.arch }}"'
+          docker run --rm --privileged -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" -e LEONOS_VERSION="$LEONOS_VERSION" -v "$PWD:/work" -w /work debian:trixie bash -euc 'apt-get update && apt-get install -y live-build debootstrap debian-archive-keyring && ./scripts/build-iso.sh "${{ matrix.arch }}"'
+          ls -l artifacts/*.iso
 
       - name: Build OTA payload and signed manifest
         env:
@@ -82,8 +85,8 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: LeonOS ${{ github.ref_name }}
           files: |
-            artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso
-            artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso.sha256
+            artifacts/leonos-*-${{ matrix.arch }}.iso
+            artifacts/leonos-*-${{ matrix.arch }}.iso.sha256
             artifacts/leonos-*-${{ matrix.arch }}.tar.gz
             artifacts/leonos-latest-${{ matrix.arch }}.json
             artifacts/leonos-latest-${{ matrix.arch }}.json.minisig

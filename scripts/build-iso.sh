@@ -20,6 +20,28 @@ fi
 
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}"
 
+# ISO name uses the release version when provided (release workflow passes
+# the tag version); local/main builds keep the legacy phase1 name.
+VERSION="${LEONOS_VERSION:-0.1.0-phase1}"
+case "$VERSION" in
+    v[0-9]*) VERSION="${VERSION#v}" ;;
+esac
+if [ "$VERSION" = "0.1.0" ]; then
+    ISO_NAME="leonos-0.1.0-phase1-${LB_ARCH}.iso"
+else
+    ISO_NAME="leonos-${VERSION}-${LB_ARCH}.iso"
+fi
+# /etc/leonos-release inside the ISO reports the same VERSION x.y.z.
+RELEASE_VERSION="${VERSION%%-*}"
+case "$RELEASE_VERSION" in
+    [0-9]*.[0-9]*.[0-9]*) ;;
+    *) RELEASE_VERSION="0.1.0" ;;
+esac
+printf 'NAME="LeonOS"\nVERSION="%s"\nARCH="%s"\n' "$RELEASE_VERSION" "$LB_ARCH" \
+    > image/config/includes.chroot/etc/leonos-release
+printf 'LeonOS %s (%s)\n' "$RELEASE_VERSION" "$LB_ARCH" \
+    > image/config/includes.chroot/etc/motd
+
 case "$LB_ARCH" in
     amd64) LB_FLAVOUR=amd64; LB_BOOTLOADERS="grub-pc,grub-efi" ;;
     arm64) LB_FLAVOUR=arm64; LB_BOOTLOADERS="grub-efi" ;;
@@ -62,7 +84,7 @@ if [ -z "$ISO" ] || [ ! -f "$ISO" ]; then
     echo "ISO not produced" >&2; exit 1
 fi
 mkdir -p artifacts
-cp "$ISO" "artifacts/leonos-0.1.0-phase1-${LB_ARCH}.iso"
-( cd artifacts && sha256sum "leonos-0.1.0-phase1-${LB_ARCH}.iso" > "leonos-0.1.0-phase1-${LB_ARCH}.iso.sha256" )
-echo "OK: artifacts/leonos-0.1.0-phase1-${LB_ARCH}.iso"
-sha256sum artifacts/leonos-0.1.0-phase1-"${LB_ARCH}".iso
+cp "$ISO" "artifacts/$ISO_NAME"
+( cd artifacts && sha256sum "$ISO_NAME" > "${ISO_NAME}.sha256" )
+echo "OK: artifacts/$ISO_NAME (version $RELEASE_VERSION)"
+sha256sum "artifacts/$ISO_NAME"

@@ -70,6 +70,23 @@ jobs:
           fi
           docker run --rm --privileged -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" -v "$PWD:/work" -w /work debian:trixie bash -euc 'apt-get update && apt-get install -y live-build debootstrap debian-archive-keyring && chmod +x scripts/build-iso.sh && ./scripts/build-iso.sh "${{ matrix.arch }}"'
 
+      - name: Verify ISO name and live VERSION
+        run: |
+          # Expected: tag builds use the tag version; main builds use 0.1.0-phase1.
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            EXPECTED_VERSION="${GITHUB_REF_NAME#v}"
+            EXPECTED_ISO="artifacts/leonos-${EXPECTED_VERSION}-${{ matrix.arch }}.iso"
+          else
+            EXPECTED_VERSION="0.1.0"
+            EXPECTED_ISO="artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso"
+          fi
+          echo "expected ISO: $EXPECTED_ISO (VERSION=$EXPECTED_VERSION)"
+          ls -l artifacts/
+          test -f "$EXPECTED_ISO"
+          grep -Fq "VERSION=\"$EXPECTED_VERSION\"" image/config/includes.chroot/etc/leonos-release
+          cat image/config/includes.chroot/etc/leonos-release
+          echo "ISO name and live VERSION match ($EXPECTED_VERSION)"
+
       - name: Boot test in QEMU (verifies login prompt on serial console)
         run: |
           ./tests/boot-test.sh "artifacts/leonos-0.1.0-phase1-${{ matrix.arch }}.iso" "${{ matrix.arch }}"

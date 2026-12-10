@@ -497,9 +497,23 @@ UUID={boot_uuid} /boot ext4 defaults 0 2
             os.path.join(root, "etc/hosts"),
             f"127.0.0.1 localhost\n127.0.1.1 {hostname}\n",
         )
+        # Carry the live rootfs version into the installed system when it
+        # is a plain x.y.z version; fall back to 0.1.0 otherwise.
+        release_version = "0.1.0"
+        try:
+            live_release = Path(
+                os.path.join(self.rootfs, "etc/leonos-release")
+            ).read_text(encoding="utf-8", errors="replace")
+            match = re.search(
+                r'^VERSION="([0-9]+\.[0-9]+\.[0-9]+)"', live_release, re.MULTILINE
+            )
+            if match:
+                release_version = match.group(1)
+        except OSError:
+            pass
         write_file(
             os.path.join(root, "etc/leonos-release"),
-            'NAME="LeonOS"\nVERSION="0.1.0"\nPHASE="6"\n'
+            f'NAME="LeonOS"\nVERSION="{release_version}"\nPHASE="6"\n'
             'HOME_URL="https://github.com/danyx67800/leonos"\n',
         )
         write_file(os.path.join(root, "etc/issue"), "LeonOS \\n \\l\n\n")

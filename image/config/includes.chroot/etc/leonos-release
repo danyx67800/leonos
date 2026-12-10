@@ -1,3 +1,3 @@
-LeonOS 0.1.0-phase1
-Base: Debian 13 (Trixie)
-Phase: 1 foundations - minimal bootable image, no desktop yet
+NAME="LeonOS"
+VERSION="0.1.0"
+ARCH="amd64"
